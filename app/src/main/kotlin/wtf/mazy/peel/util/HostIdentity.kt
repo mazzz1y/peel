@@ -15,7 +15,7 @@ data class HostIdentity(val name: String, val tld: String, val subdomain: List<S
 
         fun of(host: String): HostIdentity? {
             if (host.startsWith('[') || IPV4.matches(host)) return HostIdentity(host, "", emptyList())
-            val parts = host.removePrefix("www.").split('.').filter { it.isNotEmpty() }
+            val parts = WebOrigin.canonicalHost(host).split('.').filter { it.isNotEmpty() }
             if (parts.isEmpty()) return null
             if (parts.size == 1) return HostIdentity(parts.single(), "", emptyList())
             val isCompound = parts.size >= 3 && parts[parts.lastIndex - 1] in COMPOUND_SECOND_LEVELS

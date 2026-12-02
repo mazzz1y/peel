@@ -83,6 +83,11 @@ class NotificationTargetTest {
                 contextId = null, url = "https://example.com", expected = "a", heuristic = "b",
             ),
             Case(
+                "a mobile address is the same place",
+                listOf(App("a", "https://youtube.com/", Box.None), App("b", "https://music.youtube.com/", Box.None)),
+                contextId = null, url = "https://m.youtube.com", expected = "a", heuristic = "b",
+            ),
+            Case(
                 "default port is the same place",
                 listOf(App("a", "https://example.com:443/app", Box.None)),
                 contextId = null, url = "https://example.com", expected = "a",

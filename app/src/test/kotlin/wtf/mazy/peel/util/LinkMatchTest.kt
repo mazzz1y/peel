@@ -104,6 +104,8 @@ class LinkMatchTest {
             Case("youtube watch → main", youtube, "https://www.youtube.com/watch?v=abc", youtube[0]),
             Case("youtube shorts → main", youtube, "https://www.youtube.com/shorts/abc", youtube[0]),
             Case("youtube music → Music", youtube, "https://music.youtube.com/watch?v=abc", youtube[1]),
+            Case("youtube mobile → main", youtube, "https://m.youtube.com/watch?v=abc", youtube[0]),
+            Case("mobile app ← main link", listOf(App("https://m.example.com/"), App("https://admin.example.com/")), "https://example.com/page", App("https://m.example.com/")),
             Case("outlook mail → Mail", outlook, "https://outlook.office.com/mail/inbox/id/AAQk", outlook[0]),
             Case("outlook calendar → Calendar", outlook, "https://outlook.office.com/calendar/view/week", outlook[1]),
             Case("github org → org app", github, "https://github.com/acme/api/pull/12", github[1]),

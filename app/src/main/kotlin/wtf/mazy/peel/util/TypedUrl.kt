@@ -21,7 +21,7 @@ class TypedUrl private constructor(val url: String, val host: String) {
             val url = normalize(trimmed)
             val origin = WebOrigin.of(url) ?: return null
             if (!hasWebScheme(trimmed) && !namesHost(origin.host)) return null
-            return TypedUrl(url, origin.siteHost)
+            return TypedUrl(url, origin.canonicalHost)
         }
 
         private fun hasWebScheme(text: String): Boolean =

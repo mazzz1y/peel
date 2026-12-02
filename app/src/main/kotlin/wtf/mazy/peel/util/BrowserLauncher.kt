@@ -33,7 +33,7 @@ object BrowserLauncher {
         val target = WebUrl.accept(url) ?: return showLaunchError(c)
         val uuid = DataManager.registerTransientWebApp(
             baseUrl = target,
-            title = target.siteHost() ?: target,
+            title = target.canonicalHost() ?: target,
             privateSession = true,
         )
         c.startActivity(

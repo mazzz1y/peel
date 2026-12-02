@@ -1,6 +1,6 @@
 package wtf.mazy.peel.browser
 
-import wtf.mazy.peel.util.siteHost
+import wtf.mazy.peel.util.WebOrigin
 
 class SessionPermissionMemory {
 
@@ -56,5 +56,5 @@ class SessionPermissionMemory {
     }
 
     private fun keyFor(origin: String, key: Int): Pair<String, Int>? =
-        origin.siteHost()?.let { it to key }
+        WebOrigin.of(origin)?.hostWithoutWww?.let { it to key }
 }

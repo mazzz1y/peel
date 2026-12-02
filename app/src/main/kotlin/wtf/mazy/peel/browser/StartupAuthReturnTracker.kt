@@ -1,6 +1,6 @@
 package wtf.mazy.peel.browser
 
-import wtf.mazy.peel.util.isSameHost
+import wtf.mazy.peel.util.isSameCanonicalHost
 
 class StartupAuthReturnTracker(private val baseUrl: String) {
     private var sawNonBaseHost = false
@@ -8,7 +8,7 @@ class StartupAuthReturnTracker(private val baseUrl: String) {
 
     fun onLocationChange(url: String) {
         if (url.startsWith("about:")) return
-        if (!isSameHost(baseUrl, url)) {
+        if (!isSameCanonicalHost(baseUrl, url)) {
             sawNonBaseHost = true
             return
         }

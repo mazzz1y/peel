@@ -14,7 +14,7 @@ fun WebApp.matchesQuery(query: String, groupTitles: Map<String, String>): Boolea
             groupUuid?.let(groupTitles::get)?.contains(needle, ignoreCase = true) == true
 }
 
-fun WebApp.isOnHost(host: String): Boolean = WebOrigin.of(baseUrl)?.siteHost == host
+fun WebApp.isOnHost(host: String): Boolean = WebOrigin.of(baseUrl)?.canonicalHost == host
 
 /**
  * The web apps a search for [query] keeps, in the order given, except that those on the host of
@@ -38,7 +38,7 @@ fun List<WebApp>.searched(
 fun List<WebApp>.bestFor(url: String): WebApp? = bestBy { it.linkMatch(url) }
 
 fun List<WebApp>.onHostOf(url: String): List<WebApp> {
-    val host = WebOrigin.of(url)?.siteHost ?: return emptyList()
+    val host = WebOrigin.of(url)?.canonicalHost ?: return emptyList()
     return filter { it.isOnHost(host) }
 }
 

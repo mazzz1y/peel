@@ -77,6 +77,7 @@ class WebAppQueryTest {
         val cases = listOf(
             "git.example.com/team" to listOf(code),
             "https://WWW.Git.Example.com." to listOf(code),
+            "m.git.example.com" to listOf(code),
             "gitlab.example.org" to listOf(gitLab),
             "example" to listOf(wiki, gitLab, code),
             "git" to listOf(gitLab, code),
@@ -95,6 +96,7 @@ class WebAppQueryTest {
             "https://example.com/x" to listOf("A", "B"),
             "https://EXAMPLE.com./" to listOf("A", "B"),
             "https://mail.example.com/inbox" to listOf("C"),
+            "https://m.example.com/x" to listOf("A", "B"),
             "about:blank" to emptyList(),
         )
         cases.forEach { (url, expected) -> assertEquals(url, expected, apps.onHostOf(url).map { it.title }) }

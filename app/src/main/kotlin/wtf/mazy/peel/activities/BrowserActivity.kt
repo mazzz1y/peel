@@ -49,7 +49,7 @@ import wtf.mazy.peel.ui.extensions.ExtensionActionController
 import wtf.mazy.peel.util.BrowserLauncher
 import wtf.mazy.peel.util.Const
 import wtf.mazy.peel.util.isAutomotiveHost
-import wtf.mazy.peel.util.isSameHost
+import wtf.mazy.peel.util.isSameCanonicalHost
 import wtf.mazy.peel.util.isSingleWindowHost
 import wtf.mazy.peel.util.toast
 import wtf.mazy.peel.util.webAppUuid
@@ -648,13 +648,13 @@ class BrowserActivity : BaseSessionHost() {
 
     private fun closeStartupAuthTrackingIfInitialBaseLoaded() {
         if (!isStartupAuthTrackingActive) return
-        if (isSameHost(webApp.baseUrl, currentUrl)) {
+        if (isSameCanonicalHost(webApp.baseUrl, currentUrl)) {
             isStartupAuthTrackingActive = false
         }
     }
 
     override fun findPeelAppMatches(url: String): List<WebApp> {
-        if (isSameHost(webApp.baseUrl, url)) return emptyList()
+        if (isSameCanonicalHost(webApp.baseUrl, url)) return emptyList()
         return super.findPeelAppMatches(url)
     }
 

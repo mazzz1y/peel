@@ -52,7 +52,7 @@ import wtf.mazy.peel.util.Const
 import wtf.mazy.peel.util.LetterIconGenerator
 import wtf.mazy.peel.util.SameAppDomainMatcher
 import wtf.mazy.peel.util.TypedUrl
-import wtf.mazy.peel.util.isSameHost
+import wtf.mazy.peel.util.isSameCanonicalHost
 import wtf.mazy.peel.util.prettyBaseUrl
 import wtf.mazy.peel.util.toast
 import wtf.mazy.peel.util.withBoldSpan
@@ -426,7 +426,7 @@ class WebAppSettingsActivity :
         val effective = DataManager.effectiveSettings(webApp).sameAppDomains
         val proposed = domains.filterNot { host ->
             val probe = "https://$host"
-            isSameHost(webApp.baseUrl, probe) || SameAppDomainMatcher.matches(probe, effective)
+            isSameCanonicalHost(webApp.baseUrl, probe) || SameAppDomainMatcher.matches(probe, effective)
         }
         if (proposed.isEmpty()) return
         lifecycleScope.launch {

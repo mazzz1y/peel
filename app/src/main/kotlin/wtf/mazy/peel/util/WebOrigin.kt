@@ -8,14 +8,17 @@ data class WebOrigin(val scheme: String, val host: String, val port: Int) {
 
     val hasDefaultPort: Boolean get() = port == (DEFAULT_PORTS[scheme] ?: NO_PORT)
 
-    val siteHost: String get() = host.removePrefix(WWW)
+    val hostWithoutWww: String get() = withoutPrefix(host, WWW)
 
-    /** The same site, whether or not either address is written with a leading `www.`. */
+    /** The host Peel finds a web app by: a site's `www.` and mobile `m.` addresses are one. */
+    val canonicalHost: String get() = canonicalHost(host)
+
     fun isSamePlaceAs(other: WebOrigin): Boolean =
-        scheme == other.scheme && port == other.port && siteHost == other.siteHost
+        scheme == other.scheme && port == other.port && canonicalHost == other.canonicalHost
 
     companion object {
         private const val WWW = "www."
+        private const val MOBILE = "m."
         private val DEFAULT_PORTS = mapOf("http" to 80, "https" to 443)
         private const val NO_PORT = -1
         private val HOST_NAME = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)*")
@@ -44,6 +47,13 @@ data class WebOrigin(val scheme: String, val host: String, val port: Int) {
             else authority.substring(portStart + 1).takeIf { it.all(Char::isDigit) }
                 ?.toIntOrNull()?.takeIf { it in 0..65535 }
             return port?.let { WebOrigin(scheme, host, it) }
+        }
+
+        fun canonicalHost(host: String): String = withoutPrefix(withoutPrefix(host, WWW), MOBILE)
+
+        private fun withoutPrefix(host: String, prefix: String): String {
+            val rest = host.removePrefix(prefix)
+            return if (rest != host && '.' in rest) rest else host
         }
 
         fun host(raw: String): String? {
@@ -86,9 +96,9 @@ data class WebAddress(val origin: WebOrigin, val path: String, val rawPath: Stri
     }
 }
 
-fun String.siteHost(): String? = WebOrigin.of(this)?.siteHost
+fun String.canonicalHost(): String? = WebOrigin.of(this)?.canonicalHost
 
-fun isSameHost(a: String, b: String): Boolean {
-    val host = a.siteHost() ?: return false
-    return host == b.siteHost()
+fun isSameCanonicalHost(a: String, b: String): Boolean {
+    val host = a.canonicalHost() ?: return false
+    return host == b.canonicalHost()
 }

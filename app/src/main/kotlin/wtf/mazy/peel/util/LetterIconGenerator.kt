@@ -75,7 +75,8 @@ object LetterIconGenerator {
             return first[0].uppercase()
         }
 
-        val domain = url.removePrefix("https://").removePrefix("http://").removePrefix("www.")
+        val domain = url.canonicalHost()
+            ?: url.removePrefix("https://").removePrefix("http://").removePrefix("www.")
         val domainLetter = domain.firstOrNull { it.isLetterOrDigit() }
         if (domainLetter != null) return domainLetter.uppercase()
 

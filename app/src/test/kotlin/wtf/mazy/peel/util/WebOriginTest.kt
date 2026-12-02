@@ -64,6 +64,28 @@ class WebOriginTest {
     }
 
     @Test
+    fun formsHosts() {
+        val cases = listOf(
+            Triple("example.com", "example.com", "example.com"),
+            Triple("www.example.com", "example.com", "example.com"),
+            Triple("m.example.com", "m.example.com", "example.com"),
+            Triple("www.m.example.com", "m.example.com", "example.com"),
+            Triple("en.m.example.com", "en.m.example.com", "en.m.example.com"),
+            Triple("mail.example.com", "mail.example.com", "mail.example.com"),
+            Triple("m.com", "m.com", "m.com"),
+            Triple("www.co", "www.co", "www.co"),
+            Triple("localhost", "localhost", "localhost"),
+            Triple("192.168.1.10", "192.168.1.10", "192.168.1.10"),
+        )
+        val mismatches = cases.mapNotNull { (host, withoutWww, canonical) ->
+            val origin = WebOrigin("https", host, 443)
+            val actual = origin.hostWithoutWww to origin.canonicalHost
+            "$host: expected ${withoutWww to canonical}, got $actual".takeIf { actual != withoutWww to canonical }
+        }
+        assertTrue(mismatches.joinToString("\n"), mismatches.isEmpty())
+    }
+
+    @Test
     fun comparesPlaces() {
         val cases = listOf(
             Triple("https://example.com", "https://www.example.com/x", true),
@@ -74,6 +96,8 @@ class WebOriginTest {
             Triple("http://example.com", "https://example.com", false),
             Triple("https://mail.example.com", "https://example.com", false),
             Triple("https://www2.example.com", "https://example.com", false),
+            Triple("https://m.example.com", "https://www.example.com", true),
+            Triple("https://en.m.example.com", "https://example.com", false),
         )
         val mismatches = cases.mapNotNull { (a, b, expected) ->
             val actual = WebOrigin.of(a)!!.isSamePlaceAs(WebOrigin.of(b)!!)

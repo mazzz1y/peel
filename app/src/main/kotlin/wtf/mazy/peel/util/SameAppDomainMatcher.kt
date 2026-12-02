@@ -17,7 +17,7 @@ object SameAppDomainMatcher {
     }
 
     private fun matchesEntry(address: WebAddress, entry: UrlRule): Boolean {
-        val host = address.origin.siteHost
+        val host = address.origin.hostWithoutWww
         return when (entry) {
             is UrlRule.Domain -> host == entry.value || host.endsWith(".${entry.value}")
             is UrlRule.UrlPrefix -> host == entry.host && pathMatches(address.path, entry.path)

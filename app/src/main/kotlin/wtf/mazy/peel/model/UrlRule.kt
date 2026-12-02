@@ -101,7 +101,7 @@ sealed interface UrlRule {
             val withScheme = if ("://" in input) input else "https://$input"
             val address = WebAddress.of(withScheme) ?: return input.lowercase() to "/"
             val path = address.path.let { if (it.length > 1) it.trimEnd('/') else it }
-            return address.origin.siteHost to path
+            return address.origin.hostWithoutWww to path
         }
 
         private fun foldHost(host: String): String =
