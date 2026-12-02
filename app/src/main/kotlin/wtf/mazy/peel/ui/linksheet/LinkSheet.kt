@@ -6,7 +6,6 @@ import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
@@ -83,7 +82,7 @@ class LinkSheet private constructor(
     /** The web apps and their search, when there is a list at all. */
     private var apps: Apps? = null
 
-    private class Apps(val emptyState: ListEmptyState, val bar: SearchBar, val searchBack: OnBackPressedCallback)
+    private class Apps(val emptyState: ListEmptyState, val bar: SearchBar)
 
     private lateinit var fold: LinkSheetFold
 
@@ -200,7 +199,7 @@ class LinkSheet private constructor(
             }
         }
         fold = LinkSheetFold(behavior, view(R.id.linkSheetRoot), singleWindow, bar) { searchBack.isEnabled = it }
-        apps = Apps(ListEmptyState(view(R.id.linkSheetEmptyState)), bar, searchBack)
+        apps = Apps(ListEmptyState(view(R.id.linkSheetEmptyState)), bar)
         reorder(current)
     }
 

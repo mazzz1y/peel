@@ -1,10 +1,12 @@
 package wtf.mazy.peel.ui.linksheet
 
+import android.graphics.Rect
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.marginBottom
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -13,10 +15,11 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDE
 import kotlin.math.roundToInt
 import wtf.mazy.peel.R
 import wtf.mazy.peel.ui.webapplist.SearchBar
+import wtf.mazy.peel.util.restingBottomPadding
 
 /**
  * The link sheet's height and its two views of one list. Resting, it is the link: its target and
- * actions over the rows that relate to it, with half the next row showing. Pulled up or
+ * actions over the rows that relate to it, ending below them. Pulled up or
  * searching, it is the web apps alone under their search field, and the drag between them
  * crossfades the two. Without rows to fold, it is as tall as its content; on TV and car screens,
  * which are driven without touch, it [fills] the screen and only searching changes the view.
@@ -44,6 +47,8 @@ internal class LinkSheetFold(
 
     private val searching: Boolean get() = bar?.isActive == true
 
+    private val clip = Rect()
+
     init {
         behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
             override fun onStateChanged(bottomSheet: View, newState: Int) {
@@ -54,11 +59,20 @@ internal class LinkSheetFold(
                 if (folds && !searching) showWebApps(slideOffset.coerceIn(0f, 1f))
             }
         })
+        list.viewTreeObserver.addOnPreDrawListener {
+            clipAboveBottomPadding()
+            true
+        }
+        // A clip only stops drawing.
+        list.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean =
+                e.actionMasked == MotionEvent.ACTION_DOWN && rv.clipBounds != null && e.y >= clip.bottom
+        })
         // A web app's window rotates without being recreated, and the peek follows its rows;
         // changing it relayouts the sheet, so it waits for this pass.
         (sheet.parent as View).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (!folds || behavior.state != STATE_COLLAPSED || searching) return@addOnLayoutChangeListener
-            val peek = peekHeight() ?: return@addOnLayoutChangeListener
+            val peek = apps.top + endOfRestingRows() + list.restingBottomPadding
             if (peek != behavior.peekHeight) sheet.post { behavior.peekHeight = peek }
         }
     }
@@ -83,11 +97,19 @@ internal class LinkSheetFold(
         onWebAppsShown(webApps)
     }
 
-    private fun peekHeight(): Int? {
-        // The list's bottom padding carries the navigation bar's inset, which the actions must clear.
-        if (resting == 0) return apps.top + list.paddingBottom
-        val next = list.findViewHolderForAdapterPosition(resting)?.itemView ?: return null
-        return apps.top + next.top + next.height / 2
+    // Too short a window: a peek past the sheet makes the behavior collapse where it expands.
+    private fun endOfRestingRows(): Int {
+        if (resting == 0) return list.paddingTop
+        val last = list.findViewHolderForAdapterPosition(resting - 1)?.itemView ?: return sheet.height
+        return last.bottom + last.marginBottom
+    }
+
+    // The collapsed sheet runs on below the screen, where its rows would show through the navigation bar.
+    private fun clipAboveBottomPadding() {
+        val below = if (folds) sheet.bottom - (sheet.parent as View).height else 0
+        list.clipBounds = if (below <= 0) null else clip.apply {
+            set(0, 0, list.width, list.height - below - minOf(below, list.restingBottomPadding))
+        }
     }
 
     /**
@@ -106,9 +128,6 @@ internal class LinkSheetFold(
         }
         header.isVisible = progress < 1f
         header.alpha = (1f - 2f * progress).coerceIn(0f, 1f)
-        // The collapsed sheet runs on below the screen, and the first card would show above the
-        // navigation bar.
-        list.isInvisible = folds && resting == 0 && progress == 0f
         bar.isVisible = progress > 0f
         bar.alpha = (2f * progress - 1f).coerceIn(0f, 1f)
         val barHeight = (bar.layoutParams as ViewGroup.MarginLayoutParams).let { it.height + it.bottomMargin }
