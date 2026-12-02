@@ -79,6 +79,9 @@ class PeelNavigationDelegate(
     val pageUrl: String?
         get() = lastLocation.takeUnless(::isBlankDocument) ?: loadAttempt.pendingUrl
 
+    val retryUrl: String?
+        get() = loadAttempt.retryUrl
+
     override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
         host.canGoForward = canGoForward
     }

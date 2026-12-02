@@ -327,6 +327,14 @@ abstract class BaseSessionHost :
         geckoSession?.loadUri(effectiveSettings.upgradeUrl(url))
     }
 
+    override fun loadFresh(url: String) {
+        geckoSession?.load(
+            GeckoSession.Loader()
+                .uri(effectiveSettings.upgradeUrl(url))
+                .flags(GeckoSession.LOAD_FLAGS_BYPASS_CACHE)
+        )
+    }
+
     override val translationScope: CoroutineScope get() = lifecycleScope
     override val translationSettings: EffectiveSettings get() = effectiveSettings
     override val translationLoader: LoadingDialogController by lazy { LoadingDialogController(this) }
@@ -444,7 +452,10 @@ abstract class BaseSessionHost :
     }
 
     protected fun clearSiteCacheAndReload() {
-        val host = runCatching { lastLoadedUrl.toUri().host }.getOrNull()
+        val blank = isBlankDocument(navigationDelegate.lastLocation)
+        val target = if (blank) navigationDelegate.retryUrl ?: lastLoadedUrl.ifBlank { baseUrl }
+        else lastLoadedUrl
+        val host = runCatching { target.toUri().host }.getOrNull()
         val flags = StorageController.ClearFlags.NETWORK_CACHE or
                 StorageController.ClearFlags.IMAGE_CACHE
         val storage = GeckoRuntimeProvider.getRuntime(this).storageController
@@ -458,6 +469,10 @@ abstract class BaseSessionHost :
                 }
             }
             toast(R.string.cache_cleared, long = true)
+            if (blank) {
+                if (!isBlankDocument(target)) loadFresh(target)
+                return@launch
+            }
             // BYPASS_PROXY skips intermediate proxy caches, not proxy routing: it maps to
             // LOAD_BYPASS_CACHE | LOAD_FRESH_CONNECTION, and proxy.onRequest still applies.
             geckoSession?.reload(
@@ -625,7 +640,7 @@ abstract class BaseSessionHost :
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.site_not_found)
             .setMessage(getString(R.string.connection_error, description))
-            .setPositiveButton(R.string.retry) { _, _ -> onRetry?.invoke() ?: loadURL(url) }
+            .setPositiveButton(R.string.retry) { _, _ -> onRetry?.invoke() ?: loadFresh(url) }
         when {
             hasPreviousPage && committed == lastLoadedUrl && committed != url ->
                 builder.setNegativeButton(R.string.back) { _, _ ->
@@ -1080,9 +1095,9 @@ abstract class BaseSessionHost :
     protected fun reloadCurrentPage() {
         val committed = navigationDelegate.lastLocation
         if (isBlankDocument(committed)) {
-            val fallback = lastLoadedUrl.ifBlank { baseUrl }
-            if (fallback.isBlank()) pullToRefreshController.stopRefreshing()
-            else loadURL(fallback)
+            val target = navigationDelegate.retryUrl ?: lastLoadedUrl.ifBlank { baseUrl }
+            if (isBlankDocument(target)) pullToRefreshController.stopRefreshing()
+            else loadFresh(target)
         } else {
             geckoSession?.reload()
         }

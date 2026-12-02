@@ -94,6 +94,21 @@ class LoadAttemptTest {
     }
 
     @Test
+    fun retryRepeatsTheLastLoadUnlessItWasADownload() {
+        val cases = listOf<Triple<String, LoadAttempt.() -> Unit, String?>>(
+            Triple("settled by an error", { start(url); settleActive(); stop() }, url),
+            Triple("download during the load", { start(url); downloadStarted(); stop() }, null),
+            Triple("download before its start", { downloadStarted(); start(url); stop() }, null),
+            Triple("page after a download", {
+                start(url); downloadStarted(); stop(); start(next); stop()
+            }, next),
+        )
+        cases.forEach { (name, steps, expected) ->
+            assertEquals(name, expected, LoadAttempt().apply(steps).retryUrl)
+        }
+    }
+
+    @Test
     fun resetForgetsThePendingLoad() {
         val attempt = LoadAttempt()
         attempt.start(url)

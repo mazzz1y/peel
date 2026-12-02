@@ -10,12 +10,17 @@ internal class LoadAttempt {
 
     // Gecko reports a download before the page start of the load it came from.
     private var downloadPending = false
+    private var endedInDownload = false
+
+    val retryUrl: String?
+        get() = pendingUrl.takeUnless { endedInDownload }
 
     fun start(url: String) {
         if (isBlankDocument(url)) return
         pendingUrl = url
         active = true
         settled = downloadPending
+        endedInDownload = downloadPending
         downloadPending = false
     }
 
@@ -24,7 +29,12 @@ internal class LoadAttempt {
     }
 
     fun downloadStarted() {
-        if (active) settled = true else downloadPending = true
+        if (active) {
+            settled = true
+            endedInDownload = true
+        } else {
+            downloadPending = true
+        }
     }
 
     /** Returns the URL of the load that just stopped, unless something else answered it. */
@@ -40,5 +50,6 @@ internal class LoadAttempt {
         active = false
         settled = false
         downloadPending = false
+        endedInDownload = false
     }
 }

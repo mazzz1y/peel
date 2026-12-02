@@ -81,6 +81,7 @@ interface SessionHost {
     fun onInitialNavigationDenied()
     fun onDownloadStarted()
     fun showConnectionError(description: String, url: String, onRetry: (() -> Unit)? = null)
+    fun loadFresh(url: String)
     fun resetSystemBarColorsForNewPage()
     fun reportSystemBarColorsFromContent(
         topCandidates: List<Int>,
