@@ -4,6 +4,7 @@
     <string name="global_settings">গ্লোবাল সেটিংস</string>
     <string name="save">সংরক্ষণ</string>
     <string name="setting_external_link_prompt">বাহ্যিক লিংকের জন্য জিজ্ঞাসা করুন</string>
+    <string name="setting_default_for_site">নিজের সাইটের জন্য ডিফল্ট</string>
     <string name="allow_javascript">JavaScript অনুমতি দিন</string>
     <string name="clear_cache_after_usage">বন্ধ করার সময় ক্যাশ মুছুন</string>
     <string name="fetch_failed">ওয়েবসাইট থেকে ডেটা পাওয়া যায়নি</string>
@@ -453,6 +454,7 @@
     <string name="setting_long_click_share_desc">লিংক, ছবি ও মিডিয়ার জন্য অ্যাকশন</string>
     <string name="request_website_in_desktop_version_desc">ডেস্কটপ User-Agent ও viewport</string>
     <string name="setting_external_link_prompt_desc">origin ছাড়ার আগে জিজ্ঞাসা</string>
+    <string name="setting_default_for_site_desc">সাইটের লিংক জিজ্ঞাসা ছাড়াই অ্যাপে খোলে</string>
     <string name="keep_screen_awake_desc">স্ক্রিন টাইমআউট ব্লক করে</string>
     <string name="webapp_autoreload_desc">সেকেন্ডে বিরতি, শুধু খোলা হলে</string>
     <string name="setting_translator_desc">Gecko দিয়ে ডিভাইসে অনুবাদ</string>

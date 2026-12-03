@@ -437,6 +437,12 @@ object SettingRegistry {
                 SettingCategory.BEHAVIOR,
             ),
             SettingDefinition.BooleanSetting(
+                SettingField(WebAppSettings::isDefaultForSite, false),
+                R.string.setting_default_for_site,
+                R.string.setting_default_for_site_desc,
+                SettingCategory.BEHAVIOR,
+            ),
+            SettingDefinition.BooleanSetting(
                 SettingField(WebAppSettings::isKeepAwake, false),
                 R.string.keep_screen_awake,
                 R.string.keep_screen_awake_desc,

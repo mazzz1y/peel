@@ -56,6 +56,7 @@ data class EffectiveSettings(
     val trustedCertificates: List<String>,
     val sensorAllowedDomains: List<String>,
     val bottomSearch: Boolean,
+    val defaultForSite: Boolean,
 ) {
     fun upgradeUrl(url: String): String =
         if (alwaysHttps && url.startsWith("http://")) {
@@ -116,6 +117,7 @@ fun WebAppSettings.effective(vararg parents: WebAppSettings): EffectiveSettings 
         trustedCertificates = resolved.trustedCertificates.orEmpty(),
         sensorAllowedDomains = resolved.sensorAllowedDomains.orEmpty(),
         bottomSearch = resolved.value(WebAppSettings::isBottomSearch),
+        defaultForSite = resolved.value(WebAppSettings::isDefaultForSite),
     )
 }
 

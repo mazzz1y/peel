@@ -55,6 +55,7 @@ data class WebAppSettings(
     var trustedCertificates: List<String>? = null,
     var sensorAllowedDomains: List<String>? = null,
     var isBottomSearch: Boolean? = null,
+    var isDefaultForSite: Boolean? = null,
 ) {
     companion object {
         const val PERMISSION_OFF = 0

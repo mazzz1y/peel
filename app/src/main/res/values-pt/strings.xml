@@ -4,6 +4,7 @@
     <string name="global_settings">Configurações globais</string>
     <string name="save">Salvar</string>
     <string name="setting_external_link_prompt">Perguntar sobre links externos</string>
+    <string name="setting_default_for_site">Padrão para o próprio site</string>
     <string name="allow_javascript">Permitir JavaScript</string>
     <string name="clear_cache_after_usage">Limpar cache ao sair</string>
     <string name="fetch_failed">Não foi possível obter dados do site</string>
@@ -468,6 +469,7 @@
     <string name="setting_long_click_share_desc">Ações para links, imagens e mídia</string>
     <string name="request_website_in_desktop_version_desc">User-Agent e viewport de desktop</string>
     <string name="setting_external_link_prompt_desc">Confirmação ao sair da origem do app</string>
+    <string name="setting_default_for_site_desc">Links do site abrem no app sem perguntar</string>
     <string name="keep_screen_awake_desc">Bloqueia o tempo limite da tela</string>
     <string name="webapp_autoreload_desc">Intervalo em segundos, só em foco</string>
     <string name="setting_translator_desc">Tradução no dispositivo pelo Gecko</string>

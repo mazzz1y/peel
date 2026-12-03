@@ -4,6 +4,7 @@
     <string name="global_settings">Cài đặt toàn cục</string>
     <string name="save">Lưu</string>
     <string name="setting_external_link_prompt">Hỏi khi mở liên kết bên ngoài</string>
+    <string name="setting_default_for_site">Mặc định cho trang của mình</string>
     <string name="allow_javascript">Cho phép JavaScript</string>
     <string name="clear_cache_after_usage">Xóa bộ nhớ đệm khi thoát</string>
     <string name="fetch_failed">Không thể lấy dữ liệu từ trang web</string>
@@ -438,6 +439,7 @@
     <string name="setting_long_click_share_desc">Thao tác cho liên kết, ảnh và nội dung đa phương tiện</string>
     <string name="request_website_in_desktop_version_desc">User-Agent và viewport máy tính</string>
     <string name="setting_external_link_prompt_desc">Xác nhận khi rời origin ứng dụng</string>
+    <string name="setting_default_for_site_desc">Liên kết của trang mở trong ứng dụng mà không hỏi</string>
     <string name="keep_screen_awake_desc">Chặn tắt màn hình khi đang mở</string>
     <string name="webapp_autoreload_desc">Chu kỳ theo giây, chỉ khi đang mở</string>
     <string name="setting_translator_desc">Dịch trên thiết bị bằng Gecko</string>

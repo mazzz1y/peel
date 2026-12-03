@@ -24,10 +24,11 @@ class LinkSheetController(
 ) {
 
     /** Asks about a navigation to [url] that this window was about to make. */
-    fun askAbout(url: String, onChoice: (LinkChoice) -> Unit) = show(url, window(), onChoice)
+    fun askAbout(url: String, tapped: Boolean, onChoice: (LinkChoice) -> Unit) =
+        show(url, window(), tapped, onChoice)
 
     /** Offers the page this window shows to open anywhere but in its own web app. */
-    fun offerPage(url: String) = show(url, LinkOrigin.Page(ownerUuid()), ::perform)
+    fun offerPage(url: String) = show(url, LinkOrigin.Page(ownerUuid()), onChoice = ::perform)
 
     fun onLongPress(element: ContextElement) {
         val press = LongPress.of(
@@ -40,12 +41,12 @@ class LinkSheetController(
         ) ?: return
         when (press) {
             is LongPress.Copy -> activity.copyToClipboard(press.text, R.string.text_copied)
-            is LongPress.Sheet -> LinkSheet.show(activity, press.subject, window(), ::perform)
+            is LongPress.Sheet -> LinkSheet.show(activity, press.subject, window(), onChoice = ::perform)
         }
     }
 
-    private fun show(url: String, origin: LinkOrigin, onChoice: (LinkChoice) -> Unit) =
-        LinkSheet.show(activity, LinkSubject.Web(Redirectors.unwrap(url)), origin, onChoice)
+    private fun show(url: String, origin: LinkOrigin, tapped: Boolean = false, onChoice: (LinkChoice) -> Unit) =
+        LinkSheet.show(activity, LinkSubject.Web(Redirectors.unwrap(url)), origin, tapped, onChoice)
 
     private fun perform(choice: LinkChoice) {
         when (choice) {

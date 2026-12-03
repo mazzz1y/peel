@@ -34,6 +34,7 @@ private class ExternalLinkPrompt(
     val isRedirect: Boolean,
     val mustReload: Boolean,
     val isScriptNavigation: Boolean,
+    val tapped: Boolean,
     private val decision: GeckoResult<AllowOrDeny>,
 ) {
     private var settled = false
@@ -138,6 +139,7 @@ class PeelNavigationDelegate(
                 mustReload = route.wasUpgraded || route.opensNewWindow,
                 isScriptNavigation = request.triggerUri != null && !request.isRedirect &&
                         !request.hasUserGesture,
+                tapped = request.hasUserGesture && !request.isRedirect,
             )
         }
     }
@@ -243,6 +245,7 @@ class PeelNavigationDelegate(
         isRedirect: Boolean,
         mustReload: Boolean,
         isScriptNavigation: Boolean,
+        tapped: Boolean = false,
     ): GeckoResult<AllowOrDeny> {
         loadAttempt.settleActive()
         val decision = GeckoResult<AllowOrDeny>()
@@ -251,6 +254,7 @@ class PeelNavigationDelegate(
             isRedirect = isRedirect,
             mustReload = mustReload,
             isScriptNavigation = isScriptNavigation,
+            tapped = tapped,
             decision = decision,
         )
         pendingPrompts.addLast(prompt)
@@ -262,13 +266,16 @@ class PeelNavigationDelegate(
         val prompt = pendingPrompts.firstOrNull() ?: return
         val generation = promptGeneration
         host.runOnUi {
-            host.askAboutLink(prompt.url) { choice ->
-                if (generation != promptGeneration) return@askAboutLink
-                pendingPrompts.removeFirstOrNull()
-                resolveExternalLink(prompt, choice) {
-                    if (generation == promptGeneration) askAboutNextLink()
+            val answer = { choice: LinkChoice ->
+                if (generation == promptGeneration) {
+                    pendingPrompts.removeFirstOrNull()
+                    resolveExternalLink(prompt, choice) {
+                        if (generation == promptGeneration) askAboutNextLink()
+                    }
                 }
             }
+            val settled = if (prompt.tapped) host.settledByDefaultForSite(prompt.url) else null
+            if (settled != null) answer(settled) else host.askAboutLink(prompt.url, prompt.tapped, answer)
         }
     }
 

@@ -4,6 +4,7 @@
     <string name="global_settings">वैश्विक सेटिंग्स</string>
     <string name="save">सहेजें</string>
     <string name="setting_external_link_prompt">बाहरी लिंक के लिए पूछें</string>
+    <string name="setting_default_for_site">अपनी साइट के लिए डिफ़ॉल्ट</string>
     <string name="allow_javascript">JavaScript अनुमति दें</string>
     <string name="clear_cache_after_usage">बंद करने पर कैश साफ़ करें</string>
     <string name="fetch_failed">वेबसाइट से डेटा प्राप्त नहीं हो सका</string>
@@ -453,6 +454,7 @@
     <string name="setting_long_click_share_desc">लिंक, इमेज और मीडिया के लिए कार्रवाइयां</string>
     <string name="request_website_in_desktop_version_desc">डेस्कटॉप User-Agent व viewport</string>
     <string name="setting_external_link_prompt_desc">ऐप origin छोड़ने पर पुष्टि</string>
+    <string name="setting_default_for_site_desc">साइट के लिंक बिना पूछे ऐप में खुलते हैं</string>
     <string name="keep_screen_awake_desc">स्क्रीन टाइमआउट रोकता है</string>
     <string name="webapp_autoreload_desc">सेकंड में अंतराल, केवल सक्रिय</string>
     <string name="setting_translator_desc">डिवाइस पर Gecko अनुवाद</string>

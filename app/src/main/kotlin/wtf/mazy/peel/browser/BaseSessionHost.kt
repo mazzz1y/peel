@@ -68,9 +68,11 @@ import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.model.EffectiveSettings
 import wtf.mazy.peel.model.LinkChoice
 import wtf.mazy.peel.model.LinkOrigin
+import wtf.mazy.peel.model.Redirectors
 import wtf.mazy.peel.model.WebApp
 import wtf.mazy.peel.model.WebAppSettings
 import wtf.mazy.peel.model.onHostOf
+import wtf.mazy.peel.model.ownerFor
 import wtf.mazy.peel.ui.FindInPageView
 import wtf.mazy.peel.ui.FloatingControlsView
 import wtf.mazy.peel.ui.browser.LinkSheetController
@@ -97,6 +99,7 @@ import wtf.mazy.peel.ui.entitylist.PendingDeletes
 import wtf.mazy.peel.ui.extensions.ExtensionActionController
 import wtf.mazy.peel.ui.extensions.ExtensionPickerDialog
 import wtf.mazy.peel.ui.linksheet.openElsewhere
+import wtf.mazy.peel.util.LinkOwner
 import wtf.mazy.peel.util.applyBottomScreenInsets
 import wtf.mazy.peel.util.applyToolbarScreenInsets
 import wtf.mazy.peel.util.deleteEntriesOlderThan
@@ -733,7 +736,18 @@ abstract class BaseSessionHost :
         )
     }
 
-    override fun askAboutLink(url: String, onChoice: (LinkChoice) -> Unit) = linkSheet.askAbout(url, onChoice)
+    override fun askAboutLink(url: String, tapped: Boolean, onChoice: (LinkChoice) -> Unit) =
+        linkSheet.askAbout(url, tapped && !sessionPrivateMode, onChoice)
+
+    override fun settledByDefaultForSite(url: String): LinkChoice? {
+        if (sessionPrivateMode) return null
+        val pending = PendingDeletes.webApps
+        val link = Redirectors.unwrap(url)
+        val owner = storedWebApps.filter { it.uuid !in pending }.ownerFor(link.destination)
+            as? LinkOwner.One ?: return null
+        return if (owner.app.uuid == ownerWebAppUuid) LinkChoice.CurrentWindow(link.launchUrl)
+        else LinkChoice.App(owner.app, link.launchUrl)
+    }
 
     override fun openLinkElsewhere(choice: LinkChoice.Elsewhere, onDone: () -> Unit) = openElsewhere(choice, onDone)
 

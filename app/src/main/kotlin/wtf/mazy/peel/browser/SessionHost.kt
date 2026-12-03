@@ -91,8 +91,11 @@ interface SessionHost {
 
     fun findPeelAppMatches(url: String): List<WebApp>
 
+    /** What a web app set as default for its site already answers for a link tapped here. */
+    fun settledByDefaultForSite(url: String): LinkChoice?
+
     /** Asks in the link sheet what to do with [url], which this window was about to load. */
-    fun askAboutLink(url: String, onChoice: (LinkChoice) -> Unit)
+    fun askAboutLink(url: String, tapped: Boolean, onChoice: (LinkChoice) -> Unit)
     fun openLinkElsewhere(choice: LinkChoice.Elsewhere, onDone: () -> Unit)
     fun onLongPress(element: GeckoSession.ContentDelegate.ContextElement)
 

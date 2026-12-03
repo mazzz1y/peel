@@ -4,6 +4,7 @@
     <string name="global_settings">全局设置</string>
     <string name="save">保存</string>
     <string name="setting_external_link_prompt">打开外部链接前询问</string>
+    <string name="setting_default_for_site">作为自身网站的默认应用</string>
     <string name="allow_javascript">允许 JavaScript</string>
     <string name="clear_cache_after_usage">退出时清除缓存</string>
     <string name="fetch_failed">无法从网站获取数据</string>
@@ -438,6 +439,7 @@
     <string name="setting_long_click_share_desc">链接、图片和媒体的操作</string>
     <string name="request_website_in_desktop_version_desc">桌面版 User-Agent 和 viewport</string>
     <string name="setting_external_link_prompt_desc">离开应用 origin 前确认</string>
+    <string name="setting_default_for_site_desc">网站链接直接在应用中打开，不再询问</string>
     <string name="keep_screen_awake_desc">打开时阻止屏幕超时</string>
     <string name="webapp_autoreload_desc">间隔秒数，仅在前台</string>
     <string name="setting_translator_desc">Gecko 本地翻译</string>

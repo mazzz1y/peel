@@ -22,5 +22,10 @@ object EquivalentDomains {
         "pin.it" to "pinterest.com",
     )
 
+    // goo.gl shortened any address; only its app. subdomains are Google's own.
+    private val generalShorteners = setOf("goo.gl")
+
     fun siteOf(domain: String): String? = sites[domain]
+
+    fun onlySiteOf(host: String): String? = sites[host].takeUnless { host in generalShorteners }
 }

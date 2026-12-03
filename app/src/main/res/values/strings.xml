@@ -33,6 +33,7 @@
     <string name="push_subscription_delete_confirm">Reset notifications for this site? Any subscription is removed and the site will ask for permission again the next time it requests it.</string>
     <string name="save">Save</string>
     <string name="setting_external_link_prompt">Prompt for external links</string>
+    <string name="setting_default_for_site">Default for its site</string>
     <string name="allow_javascript">Allow JavaScript</string>
     <string name="clear_cache_after_usage">Clear cache on exit</string>
     <string name="cache_cleared">Cache cleared</string>
@@ -474,6 +475,7 @@
     <string name="setting_long_click_share_desc">Actions for links, images and media</string>
     <string name="request_website_in_desktop_version_desc">Desktop User-Agent and viewport</string>
     <string name="setting_external_link_prompt_desc">Confirm before leaving the app origin</string>
+    <string name="setting_default_for_site_desc">Site links open in the app without a prompt</string>
     <string name="keep_screen_awake_desc">Blocks screen timeout while open</string>
     <string name="webapp_autoreload_desc">Interval in seconds, foreground only</string>
     <string name="setting_translator_desc">Gecko on-device translation</string>

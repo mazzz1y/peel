@@ -1,10 +1,13 @@
 package wtf.mazy.peel.model
 
+import wtf.mazy.peel.util.LinkOwner
 import wtf.mazy.peel.util.TypedUrl
 import wtf.mazy.peel.util.WebOrigin
 import wtf.mazy.peel.util.address
 import wtf.mazy.peel.util.bestBy
+import wtf.mazy.peel.util.isOnSite
 import wtf.mazy.peel.util.linkMatch
+import wtf.mazy.peel.util.ownerOf
 
 fun WebApp.matchesQuery(query: String, groupTitles: Map<String, String>): Boolean {
     val needle = query.trim()
@@ -36,6 +39,12 @@ fun List<WebApp>.searched(
 
 /** Null when the best match is tied or too weak. */
 fun List<WebApp>.bestFor(url: String): WebApp? = bestBy { it.linkMatch(url) }
+
+fun List<WebApp>.ownerFor(url: String): LinkOwner<WebApp> =
+    ownerOf({ it.linkMatch(url) }) { app ->
+        val settings = DataManager.effectiveSettings(app)
+        settings.defaultForSite && isOnSite(app.address, url, settings.sameAppDomains)
+    }
 
 fun List<WebApp>.onHostOf(url: String): List<WebApp> {
     val host = WebOrigin.of(url)?.canonicalHost ?: return emptyList()

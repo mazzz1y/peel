@@ -31,6 +31,7 @@ import wtf.mazy.peel.model.Redirectors
 import wtf.mazy.peel.model.UnwrappedLink
 import wtf.mazy.peel.model.WebApp
 import wtf.mazy.peel.model.hasWebAppRelatedTo
+import wtf.mazy.peel.model.ownerFor
 import wtf.mazy.peel.model.searched
 import wtf.mazy.peel.ui.common.ListEmptyState
 import wtf.mazy.peel.ui.common.scrollToTopOnChange
@@ -41,6 +42,7 @@ import wtf.mazy.peel.ui.dialog.showInputDialogRaw
 import wtf.mazy.peel.ui.entitylist.PendingDeletes
 import wtf.mazy.peel.ui.webapplist.SearchBar
 import wtf.mazy.peel.util.LinkMatch
+import wtf.mazy.peel.util.LinkOwner
 import wtf.mazy.peel.util.applyBottomScreenInsets
 import wtf.mazy.peel.util.byAffinity
 import wtf.mazy.peel.util.copyToClipboard
@@ -61,6 +63,7 @@ class LinkSheet private constructor(
     private val activity: AppCompatActivity,
     private val subject: LinkSubject,
     private val origin: LinkOrigin,
+    private val tapped: Boolean,
     private val everyApp: List<WebApp>,
     private val groupTitles: Map<String, String>,
     private val onChoice: (LinkChoice) -> Unit,
@@ -161,6 +164,8 @@ class LinkSheet private constructor(
 
     private fun showLinkActions() {
         val current = link
+        val tie = current?.takeIf { tapped }?.let { everyApp.ownerFor(it.destination) } as? LinkOwner.Tie
+        val windowApp = (origin as? LinkOrigin.Window.App)?.app
         actions.show(
             openers = current?.launchUrl?.let(context::openersOf),
             canAdd = current != null && !everyApp.hasWebAppRelatedTo(
@@ -169,6 +174,8 @@ class LinkSheet private constructor(
             ),
             // Nothing pulls the sheet up on TV and car screens, so a button stands in for the gesture.
             canSearch = current != null && singleWindow && candidates.isNotEmpty(),
+            onlyApps = tie != null,
+            windowTied = tie != null && tie.apps.any { it.uuid == windowApp?.uuid },
         )
     }
 
@@ -279,12 +286,14 @@ class LinkSheet private constructor(
     companion object {
         /**
          * Asks what to do with [subject], opened from [origin]. [onChoice] gets exactly one
-         * answer, after the sheet is gone; closing it answers [LinkChoice.Dismissed].
+         * answer, after the sheet is gone; closing it answers [LinkChoice.Dismissed]. A [tapped]
+         * link that web apps set as default for their site tie for shows only the web apps.
          */
         fun show(
             activity: AppCompatActivity,
             subject: LinkSubject,
             origin: LinkOrigin,
+            tapped: Boolean = false,
             onChoice: (LinkChoice) -> Unit,
         ) {
             activity.lifecycleScope.launch {
@@ -297,7 +306,7 @@ class LinkSheet private constructor(
                     return@launch
                 }
                 val groupTitles = DataManager.groups.associate { it.uuid to it.title }
-                LinkSheet(activity, subject, origin, everyApp, groupTitles, onChoice).run {
+                LinkSheet(activity, subject, origin, tapped, everyApp, groupTitles, onChoice).run {
                     show()
                     dismissOnDestroyOf(activity)
                 }

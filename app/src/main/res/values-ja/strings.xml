@@ -4,6 +4,7 @@
     <string name="global_settings">グローバル設定</string>
     <string name="save">保存</string>
     <string name="setting_external_link_prompt">外部リンクを開く前に確認</string>
+    <string name="setting_default_for_site">自身のサイトのデフォルト</string>
     <string name="allow_javascript">JavaScriptを許可</string>
     <string name="clear_cache_after_usage">終了時にキャッシュを消去</string>
     <string name="fetch_failed">ウェブサイトからデータを取得できませんでした</string>
@@ -438,6 +439,7 @@
     <string name="setting_long_click_share_desc">リンク・画像・メディアの操作</string>
     <string name="request_website_in_desktop_version_desc">デスクトップ用User-Agentとviewport</string>
     <string name="setting_external_link_prompt_desc">アプリのoriginを離れる前に確認</string>
+    <string name="setting_default_for_site_desc">サイトのリンクを確認なしでアプリで開く</string>
     <string name="keep_screen_awake_desc">表示中は画面タイムアウトをブロック</string>
     <string name="webapp_autoreload_desc">秒単位の間隔、前面表示時のみ</string>
     <string name="setting_translator_desc">Geckoのデバイス内翻訳</string>

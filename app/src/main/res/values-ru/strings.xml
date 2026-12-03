@@ -4,6 +4,7 @@
     <string name="global_settings">Глобальные настройки</string>
     <string name="save">Сохранить</string>
     <string name="setting_external_link_prompt">Спрашивать о внешних ссылках</string>
+    <string name="setting_default_for_site">По умолчанию для своего сайта</string>
     <string name="allow_javascript">Разрешить JavaScript</string>
     <string name="clear_cache_after_usage">Очищать кеш при выходе</string>
     <string name="fetch_failed">Не удалось получить данные с сайта</string>
@@ -483,6 +484,7 @@
     <string name="setting_long_click_share_desc">Действия для ссылок, изображений и медиа</string>
     <string name="request_website_in_desktop_version_desc">Десктопный User-Agent и viewport</string>
     <string name="setting_external_link_prompt_desc">Подтверждение выхода с origin</string>
+    <string name="setting_default_for_site_desc">Ссылки сайта открываются в приложении без выбора</string>
     <string name="keep_screen_awake_desc">Блокирует таймаут экрана</string>
     <string name="webapp_autoreload_desc">Интервал в секундах, только в фокусе</string>
     <string name="setting_translator_desc">Локальный перевод Gecko</string>

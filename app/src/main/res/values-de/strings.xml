@@ -5,6 +5,7 @@
     <string name="save">Speichern</string>
     <string name="action_settings">Einstellungen</string>
     <string name="setting_external_link_prompt">Bei externen Links nachfragen</string>
+    <string name="setting_default_for_site">Standard für die eigene Website</string>
     <string name="allow_javascript">Javascript zulassen</string>
     <string name="enter_valid_url">Bitte geben Sie eine gültige URL an</string>
     <string name="add_webapp">Web-App hinzufügen</string>
@@ -453,6 +454,7 @@
     <string name="setting_long_click_share_desc">Aktionen für Links, Bilder und Medien</string>
     <string name="request_website_in_desktop_version_desc">Desktop-User-Agent und viewport</string>
     <string name="setting_external_link_prompt_desc">Bestätigung vor Verlassen des Origins</string>
+    <string name="setting_default_for_site_desc">Links der Website öffnen ohne Nachfrage in der App</string>
     <string name="keep_screen_awake_desc">Blockiert den Bildschirm-Timeout</string>
     <string name="webapp_autoreload_desc">Sekundenintervall, nur im Vordergrund</string>
     <string name="setting_translator_desc">Gecko-Übersetzung auf dem Gerät</string>

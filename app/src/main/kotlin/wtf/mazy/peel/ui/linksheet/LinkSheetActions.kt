@@ -22,33 +22,43 @@ import wtf.mazy.peel.util.linkAppLabel
  */
 internal class LinkSheetActions(
     private val lines: ViewGroup,
-    hasLink: Boolean,
+    private val hasLink: Boolean,
     hasImage: Boolean,
-    window: LinkOrigin.Window?,
+    private val window: LinkOrigin.Window?,
     private val onApp: (LinkApp) -> Unit,
 ) {
 
     private val openLine: ViewGroup = lines.requireViewById(R.id.linkSheetOpenRow)
+    private val thisWindow: MaterialButton = lines.requireViewById(R.id.linkSheetThisWindow)
     private val incognito: View = lines.requireViewById(R.id.linkSheetIncognito)
     private var appButtons = emptyList<View>()
 
     init {
-        if (hasLink && window != null) showWindow(window)
-        // In a private session, opening here is already incognito.
-        incognito.isVisible = hasLink && window != LinkOrigin.Window.PrivateSession
+        window?.let(::setWindowIcon)
         button(R.id.linkSheetDownloadImage).isVisible = hasImage
         button(R.id.linkSheetShareImage).isVisible = hasImage
     }
 
-    fun show(openers: LinkOpeners?, canAdd: Boolean, canSearch: Boolean) {
+    fun show(
+        openers: LinkOpeners?,
+        canAdd: Boolean,
+        canSearch: Boolean,
+        onlyApps: Boolean = false,
+        windowTied: Boolean = false,
+    ) {
+        val opens = hasLink && !onlyApps
+        thisWindow.isVisible = (opens || windowTied) && window != null
+        // In a private session, opening here is already incognito.
+        incognito.isVisible = opens && window != LinkOrigin.Window.PrivateSession
         appButtons.forEach(openLine::removeView)
-        val apps = openers?.apps.orEmpty().map(::appButton)
-        val browser = openers?.browser?.let(::appButton)
+        val shown = openers.takeIf { opens }
+        val apps = shown?.apps.orEmpty().map(::appButton)
+        val browser = shown?.browser?.let(::appButton)
         apps.forEach { openLine.addView(it, openLine.indexOfChild(incognito)) }
         browser?.let { openLine.addView(it, openLine.indexOfChild(incognito) + 1) }
         appButtons = apps + listOfNotNull(browser)
-        button(R.id.linkSheetSystem).isVisible = openers?.asksSystem == true
-        button(R.id.linkSheetAdd).isVisible = canAdd
+        button(R.id.linkSheetSystem).isVisible = shown?.asksSystem == true
+        button(R.id.linkSheetAdd).isVisible = canAdd && !onlyApps
         button(R.id.linkSheetSearch).isVisible = canSearch
         for (line in lines.children) line.isVisible = line.actionRow.children.any { it.isVisible }
         (lines.parent as View).isVisible = lines.children.any { it.isVisible }
@@ -56,17 +66,15 @@ internal class LinkSheetActions(
 
     private fun button(id: Int): View = lines.requireViewById(id)
 
-    private fun showWindow(window: LinkOrigin.Window) {
-        val button = lines.requireViewById<MaterialButton>(R.id.linkSheetThisWindow)
-        button.isVisible = true
+    private fun setWindowIcon(window: LinkOrigin.Window) {
         when (window) {
             is LinkOrigin.Window.App -> {
-                button.icon = lines.resources.iconDrawable(window.app.resolveIcon(button.iconSize))
-                button.iconTint = null
+                thisWindow.icon = lines.resources.iconDrawable(window.app.resolveIcon(thisWindow.iconSize))
+                thisWindow.iconTint = null
             }
 
-            LinkOrigin.Window.PrivateSession -> button.setIconResource(R.drawable.ic_symbols_visibility_off_24)
-            LinkOrigin.Window.Extension -> button.setIconResource(R.drawable.ic_symbols_extension_24)
+            LinkOrigin.Window.PrivateSession -> thisWindow.setIconResource(R.drawable.ic_symbols_visibility_off_24)
+            LinkOrigin.Window.Extension -> thisWindow.setIconResource(R.drawable.ic_symbols_extension_24)
         }
     }
 
