@@ -1,0 +1,7 @@
+- Add "Default for its site" to open a web app's links directly, without the link sheet
+- Match web apps on mobile addresses such as m.example.com
+- Fix site notifications arriving only after opening Peel
+- Fix the empty page error coming back after Retry
+- Fix the link sheet showing part of a web app below its resting edge
+- Update GeckoView to 161.0.20261130185826
+- Other fixes and improvements
