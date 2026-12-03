@@ -94,6 +94,8 @@
     <string name="download_complete">Download completato — tocca per aprire</string>
     <string name="download_channel_name">Download</string>
     <string name="download_channel_description">Progresso e completamento dei download</string>
+    <string name="push_wake_title">Ricezione notifiche…</string>
+    <string name="push_wake_channel">Ricezione notifiche</string>
     <string name="permission_prompt_download">Scaricare questo file?\n\n%1$s</string>
     <string name="show_progress_bar_during_page_load">Indicatore di caricamento</string>
     <string name="webapp_autoreload">Ricarica automaticamente la pagina</string>

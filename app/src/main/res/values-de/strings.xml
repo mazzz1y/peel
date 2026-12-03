@@ -87,6 +87,8 @@
     <string name="download_complete">Download abgeschlossen — tippen zum Öffnen</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Fortschritt und Abschluss von Dateidownloads</string>
+    <string name="push_wake_title">Benachrichtigungen werden empfangen…</string>
+    <string name="push_wake_channel">Benachrichtigungen werden empfangen</string>
     <string name="permission_prompt_download">Diese Datei herunterladen?\n\n%1$s</string>
     <string name="show_progress_bar_during_page_load">Ladebalken anzeigen</string>
     <string name="webapp_autoreload">Seite regelmäßig neu laden</string>

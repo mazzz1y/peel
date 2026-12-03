@@ -187,6 +187,11 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".push.PushWakeService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
         <receiver
             android:name=".push.PushNotificationClickReceiver"
             android:exported="false" />

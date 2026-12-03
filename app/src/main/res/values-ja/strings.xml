@@ -99,6 +99,8 @@
     <string name="download_complete">ダウンロード完了 — タップして開く</string>
     <string name="download_channel_name">ダウンロード</string>
     <string name="download_channel_description">ファイルのダウンロード進捗と完了</string>
+    <string name="push_wake_title">通知を受信中…</string>
+    <string name="push_wake_channel">通知を受信中</string>
     <string name="permission_prompt_download">このファイルをダウンロードしますか？\n\n%1$s</string>
     <string name="icon_update">画像を更新</string>
     <string name="icon_remove">画像を削除</string>

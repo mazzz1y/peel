@@ -99,6 +99,8 @@
     <string name="download_complete">Tải xong — chạm để mở</string>
     <string name="download_channel_name">Tải xuống</string>
     <string name="download_channel_description">Tiến trình và hoàn thành tải tệp</string>
+    <string name="push_wake_title">Đang nhận thông báo…</string>
+    <string name="push_wake_channel">Đang nhận thông báo</string>
     <string name="permission_prompt_download">Tải tệp này?\n\n%1$s</string>
     <string name="icon_update">Cập nhật hình ảnh</string>
     <string name="icon_remove">Xóa hình ảnh</string>

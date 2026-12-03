@@ -93,6 +93,8 @@
     <string name="download_complete">Descarga completa — toca para abrir</string>
     <string name="download_channel_name">Descargas</string>
     <string name="download_channel_description">Progreso y finalización de descargas</string>
+    <string name="push_wake_title">Recibiendo notificaciones…</string>
+    <string name="push_wake_channel">Recibiendo notificaciones</string>
     <string name="permission_prompt_download">¿Descargar este archivo?\n\n%1$s</string>
     <string name="show_progress_bar_during_page_load">Indicador de carga</string>
     <string name="webapp_autoreload">Recargar automáticamente la página</string>

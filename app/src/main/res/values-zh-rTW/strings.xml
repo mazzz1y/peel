@@ -99,6 +99,8 @@
     <string name="download_complete">下載完成 — 點擊開啟</string>
     <string name="download_channel_name">下載</string>
     <string name="download_channel_description">檔案下載進度與完成通知</string>
+    <string name="push_wake_title">正在接收通知…</string>
+    <string name="push_wake_channel">正在接收通知</string>
     <string name="permission_prompt_download">下載此檔案？\n\n%1$s</string>
     <string name="icon_update">更新圖片</string>
     <string name="icon_remove">刪除圖片</string>

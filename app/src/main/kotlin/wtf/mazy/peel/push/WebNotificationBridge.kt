@@ -39,8 +39,12 @@ object WebNotificationBridge {
         runtime.webNotificationDelegate = object : WebNotificationDelegate {
             override fun onShowNotification(notification: WebNotification) {
                 App.appScope.launch(Dispatchers.Main.immediate) {
-                    DataManager.awaitReady()
-                    show(appContext, notification)
+                    try {
+                        DataManager.awaitReady()
+                        show(appContext, notification)
+                    } finally {
+                        PushWakeService.release(notification.origin)
+                    }
                 }
             }
 

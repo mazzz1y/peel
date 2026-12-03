@@ -154,6 +154,8 @@
     <string name="download_complete">Download complete — tap to open</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">File download progress and completion</string>
+    <string name="push_wake_title">Receiving notifications…</string>
+    <string name="push_wake_channel">Receiving notifications</string>
     <string name="permission_prompt_download">Download this file?\n\n%1$s</string>
     <string name="icon_update">Update image</string>
     <string name="icon_remove">Remove image</string>

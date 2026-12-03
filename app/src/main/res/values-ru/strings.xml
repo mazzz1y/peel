@@ -120,6 +120,8 @@
     <string name="download_complete">Загрузка завершена — нажмите, чтобы открыть</string>
     <string name="download_channel_name">Загрузки</string>
     <string name="download_channel_description">Прогресс и завершение загрузки файлов</string>
+    <string name="push_wake_title">Получение уведомлений…</string>
+    <string name="push_wake_channel">Получение уведомлений</string>
     <string name="permission_prompt_download">Скачать этот файл?\n\n%1$s</string>
     <string name="icon_update">Обновить изображение</string>
     <string name="icon_remove">Удалить изображение</string>

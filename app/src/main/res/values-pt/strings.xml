@@ -113,6 +113,8 @@
     <string name="download_complete">Download concluído — toque para abrir</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Progresso e conclusão de downloads</string>
+    <string name="push_wake_title">Recebendo notificações…</string>
+    <string name="push_wake_channel">Recebendo notificações</string>
     <string name="permission_prompt_download">Baixar este arquivo?\n\n%1$s</string>
     <string name="icon_update">Atualizar imagem</string>
     <string name="icon_remove">Remover imagem</string>

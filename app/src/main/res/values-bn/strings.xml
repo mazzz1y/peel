@@ -106,6 +106,8 @@
     <string name="download_complete">ডাউনলোড সম্পূর্ণ — খুলতে ট্যাপ করুন</string>
     <string name="download_channel_name">ডাউনলোড</string>
     <string name="download_channel_description">ফাইল ডাউনলোডের অগ্রগতি ও সমাপ্তি</string>
+    <string name="push_wake_title">বিজ্ঞপ্তি গ্রহণ করা হচ্ছে…</string>
+    <string name="push_wake_channel">বিজ্ঞপ্তি গ্রহণ করা হচ্ছে</string>
     <string name="permission_prompt_download">এই ফাইলটি ডাউনলোড করবেন?\n\n%1$s</string>
     <string name="icon_update">ছবি আপডেট করুন</string>
     <string name="icon_remove">ছবি সরান</string>

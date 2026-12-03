@@ -258,11 +258,19 @@ object PushBridge {
 
     fun onMessage(context: Context, content: ByteArray, instance: String) {
         App.appScope.launch(Dispatchers.Main.immediate) {
-            DataManager.awaitReady()
-            val entity = DataManager.pushSubscription(instance) ?: return@launch
-            GeckoRuntimeProvider.getRuntime(context)
-                .webPushController
-                .onPushEvent(entity.scope, content)
+            // Before the lookup: the delivery app holds Peel in the foreground only briefly.
+            val hold = PushWakeService.hold(context)
+            var scope: String? = null
+            try {
+                DataManager.awaitReady()
+                val entity = DataManager.pushSubscription(instance) ?: return@launch
+                scope = entity.scope
+                GeckoRuntimeProvider.getRuntime(context)
+                    .webPushController
+                    .onPushEvent(entity.scope, content)
+            } finally {
+                PushWakeService.resolve(hold, scope)
+            }
         }
     }
 
@@ -294,6 +302,9 @@ object PushBridge {
         val port = uri.port.takeIf { it != -1 }?.let { ":$it" }.orEmpty()
         return "${uri.scheme}://${uri.host}$port"
     }
+
+    fun scopeSite(scopeUrl: String): String =
+        scopeOrigin(scopeUrl) + "^" + scopeContextId(scopeUrl).orEmpty()
 
     fun scopeHost(scopeUrl: String): String? =
         runCatching { scopeUrlWithoutAttrs(scopeUrl).toUri().host }.getOrNull()
