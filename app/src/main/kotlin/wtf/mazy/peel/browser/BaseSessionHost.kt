@@ -1106,12 +1106,16 @@ abstract class BaseSessionHost :
         }
     }
 
-    protected fun reloadCurrentPage() {
+    // A fresh load resets the site's pooled connections (the whole sandbox's behind a proxy), too much for a timer.
+    protected fun reloadCurrentPage(byUser: Boolean = true) {
         val committed = navigationDelegate.lastLocation
         if (isBlankDocument(committed)) {
             val target = navigationDelegate.retryUrl ?: lastLoadedUrl.ifBlank { baseUrl }
-            if (isBlankDocument(target)) pullToRefreshController.stopRefreshing()
-            else loadFresh(target)
+            when {
+                isBlankDocument(target) -> pullToRefreshController.stopRefreshing()
+                byUser -> loadFresh(target)
+                else -> loadURL(target)
+            }
         } else {
             geckoSession?.reload()
         }

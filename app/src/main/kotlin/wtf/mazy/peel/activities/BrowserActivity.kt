@@ -163,7 +163,7 @@ class BrowserActivity : BaseSessionHost() {
         mainHandler = mainHandler,
         onReload = {
             currentlyReloading = true
-            reloadCurrentPage()
+            reloadCurrentPage(byUser = false)
         },
     )
 
