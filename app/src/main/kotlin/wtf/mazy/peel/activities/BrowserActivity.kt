@@ -35,6 +35,7 @@ import wtf.mazy.peel.browser.PeelPermissionDelegate
 import wtf.mazy.peel.browser.PeelPromptDelegate
 import wtf.mazy.peel.browser.PeelTranslationDelegate
 import wtf.mazy.peel.browser.SessionHostRegistry
+import wtf.mazy.peel.browser.StartLoad
 import wtf.mazy.peel.browser.StartupAuthReturnTracker
 import wtf.mazy.peel.gecko.ContentPermissionStore
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider
@@ -129,6 +130,7 @@ class BrowserActivity : BaseSessionHost() {
     private var crashRecoveryCount = 0
     private var mediaPlaybackManager: MediaPlaybackManager? = null
     private var sessionSetupJob: Job? = null
+    private val startLoad = StartLoad()
     private lateinit var startupAuthReturnTracker: StartupAuthReturnTracker
     private var isStartupAuthTrackingActive = true
 
@@ -346,7 +348,7 @@ class BrowserActivity : BaseSessionHost() {
         val newUuid = intent.webAppUuid() ?: return
 
         if (newUuid == webAppUuid) {
-            sharedUrlFromIntent()?.let { loadURL(it) }
+            sharedUrlFromIntent()?.let { if (!startLoad.hand(it)) loadURL(it) }
             return
         }
 
@@ -527,6 +529,7 @@ class BrowserActivity : BaseSessionHost() {
 
     private fun configureSession(settings: EffectiveSettings) {
         sessionSetupJob?.cancel()
+        startLoad.reset()
         translationDelegate?.cancelActive()
         closeFindInPage()
         (geckoSession?.contentDelegate as? PeelContentDelegate)?.exitFullscreen()
@@ -570,8 +573,8 @@ class BrowserActivity : BaseSessionHost() {
             session.translationsSessionDelegate = it
         }
 
+        GeckoRuntimeProvider.open(session, this)
         val runtime = GeckoRuntimeProvider.getRuntime(this)
-        session.open(runtime)
         session.setActive(true)
         runtime.webExtensionController.setTabActive(session, true)
         geckoView?.setSession(session)
@@ -597,7 +600,12 @@ class BrowserActivity : BaseSessionHost() {
             wtf.mazy.peel.browser.CertStoreBridge.ensure(applicationContext)
             wtf.mazy.peel.browser.CertStoreBridge.awaitCertsReady()
             geckoSession?.let { attachPageBridge(it) }
-            if (restore != null) geckoSession?.restoreState(restore) else loadURL(url)
+            val handed = startLoad.issue()
+            when {
+                handed != null -> loadURL(handed)
+                restore != null -> geckoSession?.restoreState(restore)
+                else -> loadURL(url)
+            }
             setupThemeColorExtensionIfEnabled()
             setupMediaPlayback(settings)
             autoReloadController.start(settings)

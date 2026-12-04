@@ -265,6 +265,7 @@ object PushBridge {
                 DataManager.awaitReady()
                 val entity = DataManager.pushSubscription(instance) ?: return@launch
                 scope = entity.scope
+                GeckoRuntimeProvider.openForPush(context)
                 GeckoRuntimeProvider.getRuntime(context)
                     .webPushController
                     .onPushEvent(entity.scope, content)

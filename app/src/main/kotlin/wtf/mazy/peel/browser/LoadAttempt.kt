@@ -12,11 +12,15 @@ internal class LoadAttempt {
     private var downloadPending = false
     private var endedInDownload = false
 
+    // Gecko stops the running load before starting the next, so its stop comes while this is set.
+    private var directLoadsAhead = 0
+
     val retryUrl: String?
         get() = pendingUrl.takeUnless { endedInDownload }
 
     fun start(url: String) {
         if (isBlankDocument(url)) return
+        if (directLoadsAhead > 0) directLoadsAhead--
         pendingUrl = url
         active = true
         settled = downloadPending
@@ -26,6 +30,14 @@ internal class LoadAttempt {
 
     fun settleActive() {
         if (active) settled = true
+    }
+
+    fun directLoadAllowed() {
+        directLoadsAhead++
+    }
+
+    fun clearDirectLoads() {
+        directLoadsAhead = 0
     }
 
     fun downloadStarted() {
@@ -42,6 +54,7 @@ internal class LoadAttempt {
         if (!active) return null
         active = false
         downloadPending = false
+        if (directLoadsAhead > 0) return null
         return pendingUrl.takeUnless { settled }
     }
 
@@ -51,5 +64,6 @@ internal class LoadAttempt {
         settled = false
         downloadPending = false
         endedInDownload = false
+        directLoadsAhead = 0
     }
 }

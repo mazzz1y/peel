@@ -109,6 +109,33 @@ class LoadAttemptTest {
     }
 
     @Test
+    fun loadReplacedByADirectLoadIsNotReported() {
+        val cases = listOf<Triple<String, LoadAttempt.() -> Unit, String?>>(
+            Triple("running load replaced", {
+                start(url); directLoadAllowed()
+            }, null),
+            Triple("replacing load reported", {
+                start(url); directLoadAllowed(); stop(); start(next)
+            }, next),
+            Triple("two direct loads before any start", {
+                directLoadAllowed(); directLoadAllowed(); start(url); stop(); start(next)
+            }, next),
+            Triple("direct load that started first", {
+                directLoadAllowed(); start(url)
+            }, url),
+            Triple("cleared by a committed page", {
+                directLoadAllowed(); clearDirectLoads(); start(url)
+            }, url),
+            Triple("cleared by reset", {
+                directLoadAllowed(); reset(); start(url)
+            }, url),
+        )
+        cases.forEach { (name, steps, expected) ->
+            assertEquals(name, expected, LoadAttempt().apply(steps).stop())
+        }
+    }
+
+    @Test
     fun resetForgetsThePendingLoad() {
         val attempt = LoadAttempt()
         attempt.start(url)

@@ -109,6 +109,7 @@ class PeelContentDelegate(
     override fun onKill(session: GeckoSession) {
         host.runOnUi {
             leaveFullscreen()
+            host.onContentGone()
             host.onProcessKilled()
         }
     }
@@ -116,6 +117,7 @@ class PeelContentDelegate(
     override fun onCrash(session: GeckoSession) {
         host.runOnUi {
             leaveFullscreen()
+            host.onContentGone()
             host.onContentCrashed()
         }
     }

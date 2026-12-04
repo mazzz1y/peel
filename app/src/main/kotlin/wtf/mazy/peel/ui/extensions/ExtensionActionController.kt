@@ -106,7 +106,7 @@ class ExtensionActionController(
 
     private fun createPopupSession(extension: WebExtension): GeckoResult<GeckoSession> {
         val session = SandboxSession(buildAuxiliarySettings())
-        session.open(GeckoRuntimeProvider.getRuntime(activity))
+        GeckoRuntimeProvider.open(session, activity)
         val shown = showPage(session, extension.metaData.name ?: extension.id)
         if (!shown) {
             session.close()

@@ -202,7 +202,7 @@ class HeadlessFetcher(
             }
         }
 
-        session.open(GeckoRuntimeProvider.getRuntime(appContext))
+        GeckoRuntimeProvider.open(session, appContext)
         attachView(session)
         session.setActive(true)
         val runtime = GeckoRuntimeProvider.getRuntime(appContext)

@@ -55,7 +55,7 @@ class ExtensionPageActivity : SessionPageActivity() {
         val session = createSession(effectiveSettings)
         baseUrl = url
         connectSession(session)
-        session.open(GeckoRuntimeProvider.getRuntime(this))
+        GeckoRuntimeProvider.open(session, this)
         val restore = lastSessionState
         if (restore != null) session.restoreState(restore) else session.loadUri(url)
         displaySession(session)

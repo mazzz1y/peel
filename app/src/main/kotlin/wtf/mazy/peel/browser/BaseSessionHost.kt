@@ -605,6 +605,10 @@ abstract class BaseSessionHost :
         navigationDelegate.onTopLevelLoadStop()
     }
 
+    override fun onContentGone() {
+        navigationDelegate.onContentGone()
+    }
+
     override fun resetSystemBarColorsForNewPage() {
         lastTopBarColor = null
         lastBottomBarColor = null

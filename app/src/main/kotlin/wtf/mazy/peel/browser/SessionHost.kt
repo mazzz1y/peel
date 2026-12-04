@@ -51,6 +51,7 @@ interface SessionHost {
     fun onLocationChanged(url: String)
     fun onTopLevelLoadStart(url: String)
     fun onTopLevelLoadStop()
+    fun onContentGone()
     fun onPageStarted()
     fun onPageFullyLoaded()
     fun onPageLoadEnded()

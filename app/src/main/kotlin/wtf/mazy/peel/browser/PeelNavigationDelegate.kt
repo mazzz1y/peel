@@ -1,6 +1,8 @@
 package wtf.mazy.peel.browser
 
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.core.net.toUri
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
@@ -77,6 +79,9 @@ class PeelNavigationDelegate(
 
     private val loadAttempt = LoadAttempt()
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingEmptyPage: Runnable? = null
+
     val pageUrl: String?
         get() = lastLocation.takeUnless(::isBlankDocument) ?: loadAttempt.pendingUrl
 
@@ -105,6 +110,7 @@ class PeelNavigationDelegate(
         if (url.isNullOrBlank()) return
         if (url != lastLocation) isOnJumpHost = false
         lastLocation = url
+        if (!isBlankDocument(url)) loadAttempt.clearDirectLoads()
         if (browsingExternally && isInApp(url)) browsingExternally = false
         host.onLocationChanged(url)
     }
@@ -118,7 +124,12 @@ class PeelNavigationDelegate(
         deniedRedirectOrigin = null
 
         return when (val route = routeFor(url, settings, request)) {
-            LinkRoute.Allow -> allow()
+            LinkRoute.Allow -> {
+                if (request.isDirectNavigation && !isBlankDocument(url)) {
+                    loadAttempt.directLoadAllowed()
+                }
+                allow()
+            }
             LinkRoute.Blocked -> {
                 showBlockedToast()
                 refuse(request)
@@ -207,16 +218,37 @@ class PeelNavigationDelegate(
     }
 
     fun onTopLevelLoadStart(url: String) {
+        if (!isBlankDocument(url)) cancelEmptyPage()
         loadAttempt.start(url)
     }
 
+    // Gecko reports the stop before what explains it: the next start, or the process death 250 ms
+    // later.
     fun onTopLevelLoadStop() {
         val unanswered = loadAttempt.stop() ?: return
         if (hasCommittedContent()) return
-        host.showConnectionError(host.hostResources.getString(R.string.empty_page), unanswered)
+        cancelEmptyPage()
+        val report = Runnable {
+            pendingEmptyPage = null
+            if (hasCommittedContent()) return@Runnable
+            val description = host.hostResources.getString(R.string.empty_page)
+            host.runOnUi { host.showConnectionError(description, unanswered) }
+        }
+        pendingEmptyPage = report
+        mainHandler.postDelayed(report, EMPTY_PAGE_GRACE_MS)
+    }
+
+    fun onContentGone() {
+        cancelEmptyPage()
+    }
+
+    private fun cancelEmptyPage() {
+        pendingEmptyPage?.let(mainHandler::removeCallbacks)
+        pendingEmptyPage = null
     }
 
     fun onSessionReset() {
+        cancelEmptyPage()
         lastLocation = ""
         loadAttempt.reset()
     }
@@ -323,6 +355,7 @@ class PeelNavigationDelegate(
         strandedWithoutContent() || strandedOnRedirector(prompt)
 
     fun cancelPendingPrompts() {
+        cancelEmptyPage()
         promptGeneration++
         while (pendingPrompts.isNotEmpty()) {
             pendingPrompts.removeFirst().settle(AllowOrDeny.DENY)
@@ -435,6 +468,8 @@ class PeelNavigationDelegate(
     }
 
     companion object {
+        private const val EMPTY_PAGE_GRACE_MS = 300L
+
         private val ERROR_NAMES: Map<Int, String> by lazy {
             WebRequestError::class.java.declaredFields
                 .filter { it.name.startsWith("ERROR_") && it.type == Int::class.javaPrimitiveType }
