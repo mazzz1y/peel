@@ -10,16 +10,24 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import wtf.mazy.peel.R
 
-// Android freezes a closed Peel seconds after the delivery app lets go, pausing the site's push handler.
+// Android freezes a closed Peel seconds after the delivery app lets go, and with the screen off the CPU
+// sleeps even under a foreground service, pausing the site's push handler.
 class PushWakeService : Service() {
 
     private var lastStartId = 0
+
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+            .apply { setReferenceCounted(false) }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -27,6 +35,7 @@ class PushWakeService : Service() {
         lastStartId = startId
         starting = false
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), foregroundType())
+        wakeLock.acquire(WAKE_LOCK_MS)
         running = this
         if (pending.isEmpty) stop()
         return START_NOT_STICKY
@@ -40,12 +49,14 @@ class PushWakeService : Service() {
     override fun onDestroy() {
         if (running === this) running = null
         timedOut = false
+        wakeLock.release()
         super.onDestroy()
     }
 
     // A start queued after this one keeps the service: stopSelf(id) ignores older ids.
     private fun stop() {
         if (running === this) running = null
+        wakeLock.release()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf(lastStartId)
     }
@@ -63,7 +74,10 @@ class PushWakeService : Service() {
         private const val TAG = "PushWakeService"
         private const val CHANNEL_ID = "push_wake"
         private const val NOTIFICATION_ID = 800_001
-        private const val GRACE_MS = 30_000L
+        private const val WAKE_LOCK_TAG = "Peel:PushWake"
+        // Gecko's idle_timeout plus idle_extended_timeout for a pending waitUntil; then it stops the worker.
+        private const val GRACE_MS = 60_000L
+        private const val WAKE_LOCK_MS = GRACE_MS + 5_000L
         private const val UNRESOLVED = ""
 
         private val pending = PendingPushes()
@@ -82,6 +96,7 @@ class PushWakeService : Service() {
             pending.add(UNRESOLVED)
             handler.removeCallbacks(expire)
             handler.postDelayed(expire, GRACE_MS)
+            running?.wakeLock?.acquire(WAKE_LOCK_MS)
             // A start queued against a live instance could reach it after its timeout, which crashes Peel.
             if (timedOut || starting || running != null) return generation
             try {
