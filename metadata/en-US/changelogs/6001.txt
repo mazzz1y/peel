@@ -1,0 +1,1 @@
+- Fix site notifications delayed with the screen off
