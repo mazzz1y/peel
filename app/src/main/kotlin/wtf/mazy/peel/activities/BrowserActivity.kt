@@ -573,8 +573,7 @@ class BrowserActivity : BaseSessionHost() {
             session.translationsSessionDelegate = it
         }
 
-        GeckoRuntimeProvider.open(session, this)
-        val runtime = GeckoRuntimeProvider.getRuntime(this)
+        val runtime = GeckoRuntimeProvider.open(session, this)
         session.setActive(true)
         runtime.webExtensionController.setTabActive(session, true)
         geckoView?.setSession(session)

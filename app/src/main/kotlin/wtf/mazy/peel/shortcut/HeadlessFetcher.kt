@@ -202,10 +202,9 @@ class HeadlessFetcher(
             }
         }
 
-        GeckoRuntimeProvider.open(session, appContext)
+        val runtime = GeckoRuntimeProvider.open(session, appContext)
         attachView(session)
         session.setActive(true)
-        val runtime = GeckoRuntimeProvider.getRuntime(appContext)
         runtime.webExtensionController.setTabActive(session, true)
         registerSessionWithUserExtensions(session)
 

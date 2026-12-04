@@ -84,27 +84,26 @@ object GeckoRuntimeProvider {
 
     fun runtimeOrNull(): GeckoRuntime? = runtime
 
-    // Gecko starts extensions' background pages only once the first session of the process has
-    // opened its window, so a request an extension blocks waits until then.
     private var sessionOpened = false
-    private var pushSession: GeckoSession? = null
 
-    fun open(session: GeckoSession, context: Context) {
-        session.open(getRuntime(context))
-        sessionOpened = true
-    }
+    fun open(session: GeckoSession, context: Context): GeckoRuntime =
+        getRuntime(context).also {
+            session.open(it)
+            sessionOpened = true
+        }
 
-    fun openForPush(context: Context) {
+    // Gecko starts extensions only after the first window of the process starts up; until then a
+    // request an extension blocks waits. The window has started up by its first page stop.
+    fun startWindowIfNone(context: Context) {
         if (sessionOpened) return
         val session = GeckoSession()
+        session.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onPageStop(s: GeckoSession, success: Boolean) {
+                session.close()
+            }
+        }
         open(session, context)
         session.loadUri("about:blank")
-        pushSession = session
-    }
-
-    fun closeForPush() {
-        pushSession?.close()
-        pushSession = null
     }
 
     fun getRuntime(context: Context): GeckoRuntime {
@@ -159,23 +158,13 @@ object GeckoRuntimeProvider {
             try {
                 DataManager.awaitReady()
                 withContext(Dispatchers.Main) {
-                    if (warmUp) warmUpContentProcess(appContext) else getRuntime(appContext)
+                    getRuntime(appContext)
+                    if (warmUp) startWindowIfNone(appContext)
                 }
             } catch (_: Exception) {
                 initStarted.set(false)
             }
         }
-    }
-
-    private fun warmUpContentProcess(context: Context) {
-        val session = GeckoSession()
-        session.progressDelegate = object : GeckoSession.ProgressDelegate {
-            override fun onPageStop(s: GeckoSession, success: Boolean) {
-                session.close()
-            }
-        }
-        open(session, context)
-        session.loadUri("about:blank")
     }
 
     suspend fun installExtension(context: Context, uri: String): WebExtension =

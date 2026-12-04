@@ -16,7 +16,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import wtf.mazy.peel.R
-import wtf.mazy.peel.gecko.GeckoRuntimeProvider
 
 // Android freezes a closed Peel seconds after the delivery app lets go, and with the screen off the CPU
 // sleeps even under a foreground service, pausing the site's push handler.
@@ -44,7 +43,6 @@ class PushWakeService : Service() {
 
     override fun onTimeout(startId: Int) {
         timedOut = true
-        GeckoRuntimeProvider.closeForPush()
         stop()
     }
 
@@ -91,7 +89,6 @@ class PushWakeService : Service() {
         private val expire = Runnable {
             generation++
             pending.clear()
-            GeckoRuntimeProvider.closeForPush()
             running?.stop()
         }
 
@@ -127,7 +124,6 @@ class PushWakeService : Service() {
         private fun stopIfDone() {
             if (!pending.isEmpty) return
             handler.removeCallbacks(expire)
-            GeckoRuntimeProvider.closeForPush()
             running?.stop()
         }
 
