@@ -12,7 +12,8 @@ internal class LoadAttempt {
     private var downloadPending = false
     private var endedInDownload = false
 
-    // Gecko stops the running load before starting the next, so its stop comes while this is set.
+    // Gecko stops the running load before the next one starts, so that stop comes while this is
+    // above zero.
     private var directLoadsAhead = 0
 
     val retryUrl: String?

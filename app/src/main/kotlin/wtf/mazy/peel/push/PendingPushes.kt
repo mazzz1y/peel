@@ -1,6 +1,5 @@
 package wtf.mazy.peel.push
 
-/** Push messages whose site has not shown a notification yet, counted per site. */
 internal class PendingPushes {
 
     private val counts = mutableMapOf<String, Int>()

@@ -123,6 +123,9 @@ class LoadAttemptTest {
             Triple("direct load that started first", {
                 directLoadAllowed(); start(url)
             }, url),
+            Triple("used up by its own start", {
+                directLoadAllowed(); start(url); stop(); start(next)
+            }, next),
             Triple("cleared by a committed page", {
                 directLoadAllowed(); clearDirectLoads(); start(url)
             }, url),

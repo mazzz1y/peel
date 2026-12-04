@@ -219,12 +219,13 @@ class PeelNavigationDelegate(
     }
 
     fun onTopLevelLoadStart(url: String) {
-        if (!isBlankDocument(url)) cancelEmptyPage()
+        if (isBlankDocument(url)) return
+        cancelEmptyPage()
         loadAttempt.start(url)
     }
 
-    // Gecko reports the stop before what explains it: the next start, or the process death 250 ms
-    // later.
+    // What explains an empty stop can come after it: the next load's start, or the process death
+    // Gecko sends 250 ms later.
     fun onTopLevelLoadStop() {
         val unanswered = loadAttempt.stop() ?: return
         if (hasCommittedContent()) return
