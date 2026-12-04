@@ -1,9 +1,10 @@
 package wtf.mazy.peel.browser
 
 import android.content.Intent
-import android.os.Handler
-import android.os.Looper
 import androidx.core.net.toUri
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
@@ -19,6 +20,7 @@ import wtf.mazy.peel.util.belongsToApp
 import wtf.mazy.peel.util.toast
 import wtf.mazy.peel.util.withBoldSpan
 import wtf.mazy.peel.util.withMonoSpan
+import kotlin.time.Duration.Companion.milliseconds
 
 internal fun parseIntentUri(url: String): Intent? {
     if (!url.startsWith("intent:")) return null
@@ -79,8 +81,7 @@ class PeelNavigationDelegate(
 
     private val loadAttempt = LoadAttempt()
 
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var pendingEmptyPage: Runnable? = null
+    private var pendingEmptyPage: Job? = null
 
     val pageUrl: String?
         get() = lastLocation.takeUnless(::isBlankDocument) ?: loadAttempt.pendingUrl
@@ -228,14 +229,12 @@ class PeelNavigationDelegate(
         val unanswered = loadAttempt.stop() ?: return
         if (hasCommittedContent()) return
         cancelEmptyPage()
-        val report = Runnable {
-            pendingEmptyPage = null
-            if (hasCommittedContent()) return@Runnable
+        pendingEmptyPage = host.hostScope.launch {
+            delay(EMPTY_PAGE_GRACE_MS.milliseconds)
+            if (hasCommittedContent()) return@launch
             val description = host.hostResources.getString(R.string.empty_page)
             host.runOnUi { host.showConnectionError(description, unanswered) }
         }
-        pendingEmptyPage = report
-        mainHandler.postDelayed(report, EMPTY_PAGE_GRACE_MS)
     }
 
     fun onContentGone() {
@@ -243,7 +242,7 @@ class PeelNavigationDelegate(
     }
 
     private fun cancelEmptyPage() {
-        pendingEmptyPage?.let(mainHandler::removeCallbacks)
+        pendingEmptyPage?.cancel()
         pendingEmptyPage = null
     }
 
@@ -355,7 +354,6 @@ class PeelNavigationDelegate(
         strandedWithoutContent() || strandedOnRedirector(prompt)
 
     fun cancelPendingPrompts() {
-        cancelEmptyPage()
         promptGeneration++
         while (pendingPrompts.isNotEmpty()) {
             pendingPrompts.removeFirst().settle(AllowOrDeny.DENY)
