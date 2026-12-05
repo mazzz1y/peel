@@ -16,13 +16,15 @@ import kotlin.math.roundToInt
 import wtf.mazy.peel.R
 import wtf.mazy.peel.ui.webapplist.SearchBar
 import wtf.mazy.peel.util.restingBottomPadding
+import wtf.mazy.peel.util.screenTopInset
 
 /**
  * The link sheet's height and its two views of one list. Resting, it is the link: its target and
- * actions over the rows that relate to it, ending below them. Pulled up or
- * searching, it is the web apps alone under their search field, and the drag between them
- * crossfades the two. Without rows to fold, it is as tall as its content; on TV and car screens,
- * which are driven without touch, it [fills] the screen and only searching changes the view.
+ * actions over its best matches, ending below them, or alone when the window is too short for
+ * them. Pulled up or searching, it is the web apps alone under their search field, and the drag
+ * between them crossfades the two. Without rows to fold, it is as tall as its content; on TV and
+ * car screens, which are driven without touch, it [fills] the screen and only searching changes
+ * the view.
  */
 internal class LinkSheetFold(
     private val behavior: BottomSheetBehavior<FrameLayout>,
@@ -30,6 +32,7 @@ internal class LinkSheetFold(
     private val fills: Boolean,
     private val bar: SearchBar?,
     private val onWebAppsShown: (Boolean) -> Unit = {},
+    private val onFitChanged: (Boolean) -> Unit = {},
 ) {
 
     private val sheet = root.parent as View
@@ -42,6 +45,14 @@ internal class LinkSheetFold(
 
     private var resting = 0
 
+    private var rows = 0
+
+    private var fits = true
+
+    private val shown: Int get() = if (fits) resting else 0
+
+    private var expandedForSearch = false
+
     /** The target and actions' height as a drag towards the web apps starts. */
     private var headerHeight = 0
 
@@ -52,6 +63,7 @@ internal class LinkSheetFold(
     init {
         behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
             override fun onStateChanged(bottomSheet: View, newState: Int) {
+                if (newState == STATE_COLLAPSED) expandedForSearch = false
                 if (newState == STATE_EXPANDED || newState == STATE_COLLAPSED) render()
             }
 
@@ -59,7 +71,9 @@ internal class LinkSheetFold(
                 if (folds && !searching) showWebApps(slideOffset.coerceIn(0f, 1f))
             }
         })
+        // Measured before drawing, so a sheet the window cannot hold never shows cut.
         list.viewTreeObserver.addOnPreDrawListener {
+            if (refit()) return@addOnPreDrawListener false
             clipAboveBottomPadding()
             true
         }
@@ -79,7 +93,27 @@ internal class LinkSheetFold(
 
     fun update(resting: Int, rows: Int) {
         this.resting = resting
-        folds = !fills && resting < rows
+        this.rows = rows
+        apply()
+    }
+
+    /** [rest] collapses the sheet only after this expansion. */
+    fun expandForSearch() {
+        if (!folds || behavior.state == STATE_EXPANDED) return
+        expandedForSearch = true
+        behavior.state = STATE_EXPANDED
+    }
+
+    // The caller skips rendering then: the collapse renders as it settles.
+    fun rest(): Boolean {
+        if (!expandedForSearch) return false
+        expandedForSearch = false
+        behavior.state = STATE_COLLAPSED
+        return true
+    }
+
+    private fun apply() {
+        folds = !fills && shown < rows
         val height =
             if (folds || fills) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
         sheet.updateLayoutParams { this.height = height }
@@ -97,11 +131,29 @@ internal class LinkSheetFold(
         onWebAppsShown(webApps)
     }
 
-    // Too short a window: a peek past the sheet makes the behavior collapse where it expands.
     private fun endOfRestingRows(): Int {
-        if (resting == 0) return list.paddingTop
-        val last = list.findViewHolderForAdapterPosition(resting - 1)?.itemView ?: return sheet.height
+        if (shown == 0) return list.paddingTop
+        val last = list.findViewHolderForAdapterPosition(shown - 1)?.itemView ?: return sheet.height
         return last.bottom + last.marginBottom
+    }
+
+    private fun refit(): Boolean {
+        if (fills || searching || (folds && behavior.state != STATE_COLLAPSED)) return false
+        val fitsNow = restingRowsFit()
+        if (fitsNow == fits) return false
+        fits = fitsNow
+        apply()
+        onFitChanged(fits)
+        return true
+    }
+
+    // The rows are laid out down the whole list whatever the sheet shows of them. A sheet reaching
+    // under the status bar is padded down by Material, so that band does not count as room.
+    private fun restingRowsFit(): Boolean {
+        if (resting == 0) return true
+        val last = list.findViewHolderForAdapterPosition(resting - 1)?.itemView ?: return false
+        val end = apps.top + last.bottom + last.marginBottom + list.restingBottomPadding
+        return end <= (sheet.parent as View).height - sheet.screenTopInset
     }
 
     // The collapsed sheet runs on below the screen, where its rows would show through the navigation bar.

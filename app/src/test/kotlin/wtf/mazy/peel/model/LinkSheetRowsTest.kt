@@ -2,6 +2,7 @@ package wtf.mazy.peel.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import wtf.mazy.peel.util.linkMatch
 
 class LinkSheetRowsTest {
 
@@ -30,22 +31,28 @@ class LinkSheetRowsTest {
     }
 
     @Test
-    fun theRestingSheetShowsUpToThreeRelatedWebApps() {
-        val docs = WebApp(baseUrl = "https://docs.example.com", title = "Docs")
-        val mail = WebApp(baseUrl = "https://mail.example.com", title = "Mail")
-        val wiki = WebApp(baseUrl = "https://wiki.example.com", title = "Wiki")
-        val exampleSites = setOf(news, docs, mail, wiki)
-        data class Case(val name: String, val rows: List<WebApp>, val expected: Int)
+    fun theRestingSheetShowsTheBestMatchesOnly() {
+        data class Case(val name: String, val link: String, val addresses: List<String>, val expected: Int)
         val cases = listOf(
-            Case("none related", listOf(gitHub, gitLab), 0),
-            Case("one related, best first", listOf(news, gitHub, gitLab), 1),
-            Case("all related", listOf(news, docs), 2),
-            Case("at most three", listOf(news, docs, mail, wiki, gitHub), 3),
-            Case("related after unrelated is not reached", listOf(gitHub, news), 0),
-            Case("no rows", emptyList(), 0),
+            Case("sibling subdomain waits", "https://app.example.com/inbox",
+                listOf("https://app.example.com/", "https://other.example.com/"), 1),
+            Case("same address in two sandboxes", "https://example.com/a",
+                listOf("https://example.com/", "https://example.com/", "https://docs.example.com/"), 2),
+            Case("best is on the parent domain", "https://www.reddit.com/",
+                listOf("https://www.reddit.com/r/androiddev/", "https://old.reddit.com/"), 1),
+            Case("only unrelated", "https://example.com/a",
+                listOf("https://github.com/", "https://gitlab.com/"), 0),
+            Case("unrelated after the best is not reached", "https://example.com/a",
+                listOf("https://example.com/", "https://github.com/"), 1),
+            Case("no rows", "https://example.com/a", emptyList(), 0),
+            Case("at most three of many ties", "https://app.example.com/x",
+                (1..20).map { "https://s$it.example.com/" }, 3),
         )
         cases.forEach { case ->
-            assertEquals(case.name, case.expected, LinkSheetRows.restingCount(case.rows, exampleSites::contains))
+            val rows = case.addresses.map { WebApp(baseUrl = it, title = it) }
+            val matches = rows.associateWith { linkMatch(it.baseUrl, case.link) { emptyList() } }
+            val ordered = rows.sortedByDescending(matches::getValue)
+            assertEquals(case.name, case.expected, LinkSheetRows.restingCount(ordered, matches::getValue))
         }
     }
 }

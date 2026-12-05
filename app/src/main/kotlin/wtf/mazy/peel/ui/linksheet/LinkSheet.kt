@@ -82,6 +82,8 @@ class LinkSheet private constructor(
 
     private val singleWindow = context.isSingleWindowHost()
 
+    private var shortWindow = false
+
     /** The web apps and their search, when there is a list at all. */
     private var apps: Apps? = null
 
@@ -172,8 +174,9 @@ class LinkSheet private constructor(
                 related = { it.linkMatch(current.destination).related },
                 sandboxOf = DataManager::effectiveSandbox,
             ),
-            // Nothing pulls the sheet up on TV and car screens, so a button stands in for the gesture.
-            canSearch = current != null && singleWindow && candidates.isNotEmpty(),
+            // Nothing pulls the sheet up on TV and car screens, and a window too short for the best
+            // matches folds them away with nothing saying where they went, so a button opens them.
+            canSearch = current != null && (singleWindow || shortWindow) && candidates.isNotEmpty(),
             onlyApps = tie != null,
             windowTied = tie != null && tie.apps.any { it.uuid == windowApp?.uuid },
         )
@@ -193,7 +196,7 @@ class LinkSheet private constructor(
         }
         bar.onSearch = { rows.firstOrNull()?.let(::pick) }
         bar.onActiveChanged = { active ->
-            fold.render()
+            if (active || !fold.rest()) fold.render()
             if (!active && singleWindow) view<View>(R.id.linkSheetSearch).requestFocus()
         }
         // Only the web apps' own view claims back, so the resting sheet keeps its predictive back.
@@ -205,7 +208,17 @@ class LinkSheet private constructor(
                 else -> behavior.state = STATE_COLLAPSED
             }
         }
-        fold = LinkSheetFold(behavior, view(R.id.linkSheetRoot), singleWindow, bar) { searchBack.isEnabled = it }
+        fold = LinkSheetFold(
+            behavior,
+            view(R.id.linkSheetRoot),
+            singleWindow,
+            bar,
+            onWebAppsShown = { searchBack.isEnabled = it },
+            onFitChanged = { fits ->
+                shortWindow = !fits
+                showLinkActions()
+            },
+        )
         apps = Apps(ListEmptyState(view(R.id.linkSheetEmptyState)), bar)
         reorder(current)
     }
@@ -227,10 +240,11 @@ class LinkSheet private constructor(
 
     private fun refold() = fold.update(restingRows(), rows.size)
 
-    private fun restingRows(): Int = LinkSheetRows.restingCount(rows) { matches.getValue(it).related }
+    private fun restingRows(): Int = LinkSheetRows.restingCount(rows, matches::getValue)
 
     private fun startSearch() {
         val bar = apps?.bar ?: return
+        fold.expandForSearch()
         bar.isVisible = true
         bar.focusQuery()
     }

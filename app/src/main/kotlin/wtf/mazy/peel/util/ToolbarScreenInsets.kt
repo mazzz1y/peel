@@ -56,5 +56,8 @@ private val View.bottomClearance: Int get() = getTag(R.id.bottom_clearance) as? 
 val View.restingBottomPadding: Int
     get() = bottomClearance + (ViewCompat.getRootWindowInsets(this)?.getInsets(screenBars)?.bottom ?: 0)
 
+val View.screenTopInset: Int
+    get() = ViewCompat.getRootWindowInsets(this)?.getInsets(screenBars)?.top ?: 0
+
 val View.isImeVisible: Boolean
     get() = ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
