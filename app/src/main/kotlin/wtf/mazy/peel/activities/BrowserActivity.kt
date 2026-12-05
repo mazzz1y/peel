@@ -348,7 +348,7 @@ class BrowserActivity : BaseSessionHost() {
         val newUuid = intent.webAppUuid() ?: return
 
         if (newUuid == webAppUuid) {
-            sharedUrlFromIntent()?.let { if (!startLoad.hand(it)) loadURL(it) }
+            sharedUrlFromIntent()?.let { if (!startLoad.offer(it)) loadURL(it) }
             return
         }
 
@@ -599,9 +599,9 @@ class BrowserActivity : BaseSessionHost() {
             wtf.mazy.peel.browser.CertStoreBridge.ensure(applicationContext)
             wtf.mazy.peel.browser.CertStoreBridge.awaitCertsReady()
             geckoSession?.let { attachPageBridge(it) }
-            val handed = startLoad.issue()
+            val offered = startLoad.issue()
             when {
-                handed != null -> loadURL(handed)
+                offered != null -> loadURL(offered)
                 restore != null -> geckoSession?.restoreState(restore)
                 else -> loadURL(url)
             }
