@@ -1,0 +1,4 @@
+- Ask before a site uses a passkey of its related domain
+- Show only the best matches in the link sheet
+- Fix site notifications not arriving with an ad blocker until Peel is opened
+- Fix the empty page error flashing when opening a notification
