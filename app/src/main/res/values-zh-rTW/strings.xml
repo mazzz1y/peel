@@ -382,6 +382,9 @@
     <string name="beforeunload_message">所做的變更可能不會被儲存</string>
     <string name="beforeunload_leave">離開頁面</string>
     <string name="beforeunload_stay">留在頁面</string>
+    <string name="passkey_related_origin_use">%1$s 想要使用 %2$s 的密碼金鑰。</string>
+    <string name="passkey_related_origin_create">%1$s 想要為 %2$s 建立密碼金鑰。</string>
+    <string name="passkey_continue">繼續</string>
     <string name="proxies">代理伺服器</string>
     <string name="proxies_empty_state">尚未設定代理。點選 + 新增。</string>
 

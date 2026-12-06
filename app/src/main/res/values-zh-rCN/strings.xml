@@ -382,6 +382,9 @@
     <string name="beforeunload_message">所做的更改可能不会被保存</string>
     <string name="beforeunload_leave">离开页面</string>
     <string name="beforeunload_stay">留在页面</string>
+    <string name="passkey_related_origin_use">%1$s 想要使用 %2$s 的通行密钥。</string>
+    <string name="passkey_related_origin_create">%1$s 想要为 %2$s 创建通行密钥。</string>
+    <string name="passkey_continue">继续</string>
     <string name="proxies">代理</string>
     <string name="proxies_empty_state">尚无代理。点击 + 添加。</string>
 

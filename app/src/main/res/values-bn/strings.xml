@@ -397,6 +397,9 @@
     <string name="beforeunload_message">করা পরিবর্তনগুলো সংরক্ষিত নাও হতে পারে</string>
     <string name="beforeunload_leave">পেজ ছেড়ে যান</string>
     <string name="beforeunload_stay">পেজে থাকুন</string>
+    <string name="passkey_related_origin_use">%1$s %2$s-এর জন্য একটি পাসকি ব্যবহার করতে চায়।</string>
+    <string name="passkey_related_origin_create">%1$s %2$s-এর জন্য একটি পাসকি তৈরি করতে চায়।</string>
+    <string name="passkey_continue">চালিয়ে যান</string>
     <string name="proxies">প্রক্সি</string>
     <string name="proxies_empty_state">কোনো প্রক্সি নেই। যোগ করতে + চাপুন।</string>
 

@@ -86,6 +86,31 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         return result
     }
 
+    override fun onWebAuthnRelatedOriginPrompt(
+        session: GeckoSession,
+        prompt: GeckoSession.PromptDelegate.WebAuthnRelatedOriginPrompt,
+    ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val message =
+            if (prompt.isCreate) R.string.passkey_related_origin_create
+            else R.string.passkey_related_origin_use
+        host.runOnUi {
+            val context = host.hostContext
+            val dialog = MaterialAlertDialogBuilder(context)
+                .setMessage(context.getString(message, prompt.origin.orEmpty(), prompt.rpId.orEmpty()))
+                .setPositiveButton(R.string.passkey_continue) { _, _ ->
+                    result.complete(prompt.confirm(AllowOrDeny.ALLOW))
+                }
+                .setNegativeButton(android.R.string.cancel) { _, _ ->
+                    result.complete(prompt.confirm(AllowOrDeny.DENY))
+                }
+                .setOnCancelListener { result.complete(prompt.confirm(AllowOrDeny.DENY)) }
+                .show()
+            prompt.guardEngineDismiss(dialog, result)
+        }
+        return result
+    }
+
     override fun onButtonPrompt(
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.ButtonPrompt,

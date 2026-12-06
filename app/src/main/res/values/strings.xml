@@ -446,6 +446,9 @@
     <string name="beforeunload_message">Changes you made may not be saved</string>
     <string name="beforeunload_leave">Leave page</string>
     <string name="beforeunload_stay">Stay on page</string>
+    <string name="passkey_related_origin_use">%1$s wants to use a passkey for %2$s.</string>
+    <string name="passkey_related_origin_create">%1$s wants to create a passkey for %2$s.</string>
+    <string name="passkey_continue">Continue</string>
     <string name="proxies">Proxies</string>
     <string name="proxies_empty_state">No proxies yet. Tap + to add one.</string>
 

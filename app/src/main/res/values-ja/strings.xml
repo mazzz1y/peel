@@ -382,6 +382,9 @@
     <string name="beforeunload_message">変更内容が保存されない場合があります</string>
     <string name="beforeunload_leave">ページを離れる</string>
     <string name="beforeunload_stay">ページにとどまる</string>
+    <string name="passkey_related_origin_use">%1$s が %2$s のパスキーを使用しようとしています。</string>
+    <string name="passkey_related_origin_create">%1$s が %2$s のパスキーを作成しようとしています。</string>
+    <string name="passkey_continue">続行</string>
     <string name="proxies">プロキシ</string>
     <string name="proxies_empty_state">プロキシが登録されていません。+ をタップして追加してください。</string>
 

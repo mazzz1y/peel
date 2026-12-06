@@ -412,6 +412,9 @@
     <string name="beforeunload_message">Le modifiche apportate potrebbero non essere salvate</string>
     <string name="beforeunload_leave">Abbandona la pagina</string>
     <string name="beforeunload_stay">Resta sulla pagina</string>
+    <string name="passkey_related_origin_use">%1$s vuole usare una passkey per %2$s.</string>
+    <string name="passkey_related_origin_create">%1$s vuole creare una passkey per %2$s.</string>
+    <string name="passkey_continue">Continua</string>
     <string name="proxies">Proxy</string>
     <string name="proxies_empty_state">Nessun proxy. Tocca + per aggiungerne uno.</string>
 

@@ -397,6 +397,9 @@
     <string name="beforeunload_message">Vorgenommene Änderungen werden möglicherweise nicht gespeichert</string>
     <string name="beforeunload_leave">Seite verlassen</string>
     <string name="beforeunload_stay">Auf Seite bleiben</string>
+    <string name="passkey_related_origin_use">%1$s möchte einen Passkey für %2$s verwenden.</string>
+    <string name="passkey_related_origin_create">%1$s möchte einen Passkey für %2$s erstellen.</string>
+    <string name="passkey_continue">Weiter</string>
     <string name="proxies">Proxys</string>
     <string name="proxies_empty_state">Noch keine Proxys. Tippe auf +, um einen hinzuzufügen.</string>
 

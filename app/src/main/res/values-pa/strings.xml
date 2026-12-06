@@ -396,6 +396,9 @@
     <string name="beforeunload_message">ਕੀਤੀਆਂ ਤਬਦੀਲੀਆਂ ਸੇਵ ਨਹੀਂ ਹੋ ਸਕਦੀਆਂ</string>
     <string name="beforeunload_leave">ਪੰਨਾ ਛੱਡੋ</string>
     <string name="beforeunload_stay">ਪੰਨੇ \'ਤੇ ਰਹੋ</string>
+    <string name="passkey_related_origin_use">%1$s, %2$s ਲਈ ਪਾਸਕੀ ਵਰਤਣਾ ਚਾਹੁੰਦੀ ਹੈ।</string>
+    <string name="passkey_related_origin_create">%1$s, %2$s ਲਈ ਪਾਸਕੀ ਬਣਾਉਣਾ ਚਾਹੁੰਦੀ ਹੈ।</string>
+    <string name="passkey_continue">ਜਾਰੀ ਰੱਖੋ</string>
     <string name="proxies">ਪ੍ਰੌਕਸੀਆਂ</string>
     <string name="proxies_empty_state">ਅਜੇ ਕੋਈ ਪ੍ਰੌਕਸੀ ਨਹੀਂ। ਜੋੜਨ ਲਈ + ਦਬਾਓ।</string>
 

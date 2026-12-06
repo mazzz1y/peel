@@ -397,6 +397,9 @@
     <string name="beforeunload_message">किए गए बदलाव सेव नहीं हो सकते हैं</string>
     <string name="beforeunload_leave">पेज छोड़ें</string>
     <string name="beforeunload_stay">पेज पर रहें</string>
+    <string name="passkey_related_origin_use">%1$s, %2$s के लिए पासकी का इस्तेमाल करना चाहता है।</string>
+    <string name="passkey_related_origin_create">%1$s, %2$s के लिए पासकी बनाना चाहता है।</string>
+    <string name="passkey_continue">जारी रखें</string>
     <string name="proxies">प्रॉक्सीज़</string>
     <string name="proxies_empty_state">अभी तक कोई प्रॉक्सी नहीं. जोड़ने के लिए + दबाएँ.</string>
 

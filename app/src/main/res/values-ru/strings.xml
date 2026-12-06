@@ -427,6 +427,9 @@
     <string name="beforeunload_message">Внесённые изменения могут не сохраниться</string>
     <string name="beforeunload_leave">Покинуть страницу</string>
     <string name="beforeunload_stay">Остаться на странице</string>
+    <string name="passkey_related_origin_use">%1$s хочет использовать ключ доступа для %2$s.</string>
+    <string name="passkey_related_origin_create">%1$s хочет создать ключ доступа для %2$s.</string>
+    <string name="passkey_continue">Продолжить</string>
     <string name="proxies">Прокси</string>
     <string name="proxies_empty_state">Прокси не настроены. Нажмите +, чтобы добавить.</string>
 
