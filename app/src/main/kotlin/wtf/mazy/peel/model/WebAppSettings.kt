@@ -56,6 +56,7 @@ data class WebAppSettings(
     var sensorAllowedDomains: List<String>? = null,
     var isBottomSearch: Boolean? = null,
     var isDefaultForSite: Boolean? = null,
+    var isAllowStatusBarFill: Boolean? = null,
 ) {
     companion object {
         const val PERMISSION_OFF = 0

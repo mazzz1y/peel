@@ -218,6 +218,7 @@
     <string name="setting_allow_cert_bypass">HTTPS ਗਲਤੀਆਂ ਬਾਈਪਾਸ ਕਰਨ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ</string>
     <string name="setting_basic_auth">HTTP ਅਧਿਕਾਰ</string>
     <string name="setting_dynamic_status_bar">ਡਾਇਨਾਮਿਕ ਸਟੇਟਸ ਬਾਰ</string>
+    <string name="setting_allow_status_bar_fill">ਪੰਨਿਆਂ ਨੂੰ ਸਟੇਟਸ ਬਾਰ ਭਰਨ ਦਿਓ</string>
     <string name="setting_browser_controls">ਬ੍ਰਾਊਜ਼ਰ ਕੰਟਰੋਲ</string>
     <string name="browser_controls_off">ਬੰਦ</string>
     <string name="browser_controls_button">ਤੈਰਦਾ ਬਟਨ</string>
@@ -451,6 +452,7 @@
     <string name="setting_web_content_scale_desc">ਪੰਨੇ ਦੀ ਡਿਸਪਲੇ ਘਣਤਾ ਬਦਲਦਾ ਹੈ</string>
     <string name="setting_bottom_search_desc">ਸ਼ਾਮਲ ਅਤੇ ਖੋਜ ਬਟਨ ਬਦਲਦਾ ਹੈ</string>
     <string name="setting_dynamic_status_bar_desc">ਸਿਸਟਮ ਬਾਰ theme-color ਮੁਤਾਬਕ</string>
+    <string name="setting_allow_status_bar_fill_desc">viewport-fit=cover ਦਾ ਸਮਰਥਨ</string>
     <string name="show_progress_bar_during_page_load_desc">ਹੇਠਲੇ ਕਿਨਾਰੇ \'ਤੇ ਪ੍ਰਗਤੀ ਪੱਟੀ</string>
     <string name="show_fullscreen_desc">Immersive mode, ਸਵਾਈਪ ਨਾਲ ਬਾਰ</string>
     <string name="setting_pull_to_refresh_desc">ਹੇਠਾਂ ਸਵਾਈਪ ਨਾਲ ਪੰਨਾ ਮੁੜ ਲੋਡ</string>

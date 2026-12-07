@@ -178,6 +178,7 @@
     <string name="setting_allow_cert_bypass">Umgehen von HTTPS-Fehlern erlauben</string>
     <string name="setting_basic_auth">HTTP-Autorisierung</string>
     <string name="setting_dynamic_status_bar">Dynamische Statusleistenfarbe</string>
+    <string name="setting_allow_status_bar_fill">Seiten dürfen die Statusleiste füllen</string>
     <string name="setting_browser_controls">Browser-Steuerung</string>
     <string name="browser_controls_off">Aus</string>
     <string name="browser_controls_button">Schwebende Schaltfläche</string>
@@ -452,6 +453,7 @@
     <string name="setting_web_content_scale_desc">Ändert die Darstellungsdichte</string>
     <string name="setting_bottom_search_desc">Vertauscht die Schaltflächen Hinzufügen und Suchen</string>
     <string name="setting_dynamic_status_bar_desc">Systemleisten folgen theme-color</string>
+    <string name="setting_allow_status_bar_fill_desc">Unterstützt viewport-fit=cover</string>
     <string name="show_progress_bar_during_page_load_desc">Fortschrittsbalken am unteren Rand</string>
     <string name="show_fullscreen_desc">Immersive mode, Wischen zeigt Leisten</string>
     <string name="setting_pull_to_refresh_desc">Wischen nach unten lädt Seite neu</string>

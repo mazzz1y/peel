@@ -56,6 +56,9 @@ interface SessionHost {
     fun onPageFullyLoaded()
     fun onPageLoadEnded()
     fun onFirstContentfulPaint()
+
+    /** Whether the shown page declares `viewport-fit=cover`. */
+    fun onViewportFitChange(covers: Boolean)
     fun onSessionStateUpdated(state: GeckoSession.SessionState)
     fun onProcessKilled()
     fun onContentCrashed()

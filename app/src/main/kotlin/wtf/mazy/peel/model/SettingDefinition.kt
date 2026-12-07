@@ -373,6 +373,12 @@ object SettingRegistry {
                 SettingCategory.APPEARANCE,
             ),
             SettingDefinition.BooleanSetting(
+                SettingField(WebAppSettings::isAllowStatusBarFill, false),
+                R.string.setting_allow_status_bar_fill,
+                R.string.setting_allow_status_bar_fill_desc,
+                SettingCategory.APPEARANCE,
+            ),
+            SettingDefinition.BooleanSetting(
                 SettingField(WebAppSettings::isShowProgressbar, true),
                 R.string.show_progress_bar_during_page_load,
                 R.string.show_progress_bar_during_page_load_desc,

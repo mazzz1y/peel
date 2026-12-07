@@ -75,7 +75,9 @@ import wtf.mazy.peel.model.onHostOf
 import wtf.mazy.peel.model.ownerFor
 import wtf.mazy.peel.ui.FindInPageView
 import wtf.mazy.peel.ui.FloatingControlsView
+import wtf.mazy.peel.ui.browser.ContentInsets
 import wtf.mazy.peel.ui.browser.LinkSheetController
+import wtf.mazy.peel.ui.browser.PageEdgeColor
 import wtf.mazy.peel.ui.browser.PullToRefreshController
 import wtf.mazy.peel.ui.browser.SystemBarController
 import wtf.mazy.peel.ui.browser.VirtualCursorController
@@ -134,6 +136,8 @@ abstract class BaseSessionHost :
     protected var findInPage: FindInPageView? = null
     private var virtualCursor: VirtualCursorController? = null
     protected var isFullscreen: Boolean = false
+    private var pageAsksToCover = false
+    private var pageCoversStatusBar = false
     private var controlsGesture = false
     protected lateinit var navigationDelegate: PeelNavigationDelegate
     protected lateinit var downloadHandler: DownloadHandler
@@ -389,6 +393,26 @@ abstract class BaseSessionHost :
         systemBarController.attach(statusBarScrim, navigationBarScrim, applyDynamicStatusBar)
     }
 
+    override fun onViewportFitChange(covers: Boolean) {
+        pageAsksToCover = covers
+        applyStatusBarFill()
+    }
+
+    protected fun applyStatusBarFill() {
+        val covers = ContentInsets.coversStatusBar(
+            pageAsksToCover, effectiveSettings.allowStatusBarFill, showToolbar,
+        )
+        if (pageCoversStatusBar == covers) return
+        pageCoversStatusBar = covers
+        systemBarController.setStatusBarCovered(covers)
+        requestInsetsUpdate()
+    }
+
+    protected fun forgetViewportFit() {
+        pageAsksToCover = false
+        applyStatusBarFill()
+    }
+
     protected open fun updateSystemBarColors(top: Int, bottom: Int) {
         val effectiveBottom = if (hasPanelControls) themeBackgroundColor else bottom
         systemBarController.update(top, effectiveBottom, UI_ANIMATION_DURATION_MS)
@@ -630,6 +654,7 @@ abstract class BaseSessionHost :
         val bottom = resolveBarColor(bottomCandidates, metaThemeColor, lastBottomBarColor)
         if (top != null) lastTopBarColor = top
         if (bottom != null) lastBottomBarColor = bottom
+        systemBarController.setPageTopColor(PageEdgeColor.underStatusBar(topCandidates))
         updateSystemBarColors(top ?: themeBackgroundColor, bottom ?: themeBackgroundColor)
     }
 
@@ -1019,7 +1044,8 @@ abstract class BaseSessionHost :
             }
             val leftPad = content.left
             val rightPad = content.right
-            val topPad = content.top
+            val topPad = ContentInsets.browserTop(pageCoversStatusBar, isFullscreen, content.top)
+            pullToRefreshController.setTopInset(content.top - topPad)
             val systemBottom = maxOf(content.bottom, ime.bottom)
             panelControls?.let {
                 val lp = it.layoutParams as FrameLayout.LayoutParams

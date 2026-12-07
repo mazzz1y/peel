@@ -232,6 +232,7 @@
     <string name="setting_allow_cert_bypass">Разрешать обход ошибок HTTPS</string>
     <string name="setting_basic_auth">HTTP авторизация</string>
     <string name="setting_dynamic_status_bar">Динамическая строка состояния</string>
+    <string name="setting_allow_status_bar_fill">Разрешить страницам заполнять строку состояния</string>
     <string name="setting_browser_controls">Элементы управления</string>
     <string name="browser_controls_off">Выкл</string>
     <string name="browser_controls_button">Плавающая кнопка</string>
@@ -482,6 +483,7 @@
     <string name="setting_web_content_scale_desc">Меняет плотность отображения</string>
     <string name="setting_bottom_search_desc">Меняет местами кнопки добавления и поиска</string>
     <string name="setting_dynamic_status_bar_desc">Системные панели по theme-color</string>
+    <string name="setting_allow_status_bar_fill_desc">Поддержка viewport-fit=cover</string>
     <string name="show_progress_bar_during_page_load_desc">Индикатор прогресса у нижнего края</string>
     <string name="show_fullscreen_desc">Immersive mode, свайп покажет панели</string>
     <string name="setting_pull_to_refresh_desc">Свайп вниз перезагружает страницу</string>

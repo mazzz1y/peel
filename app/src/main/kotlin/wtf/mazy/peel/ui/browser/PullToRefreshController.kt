@@ -14,6 +14,9 @@ class PullToRefreshController(
     private var enabledBySettings = false
     private var suspended = false
     private var refreshRequested = false
+    private var topInset = 0
+    private val defaultStart = layout?.progressViewStartOffset ?: 0
+    private val defaultEnd = layout?.progressViewEndOffset ?: 0
 
     init {
         layout?.let { view ->
@@ -50,6 +53,12 @@ class PullToRefreshController(
     fun setSuspended(value: Boolean) {
         suspended = value
         syncEnabled()
+    }
+
+    fun setTopInset(px: Int) {
+        if (topInset == px) return
+        topInset = px
+        layout?.setProgressViewOffset(false, defaultStart + px, defaultEnd + px)
     }
 
     fun stopRefreshing() {

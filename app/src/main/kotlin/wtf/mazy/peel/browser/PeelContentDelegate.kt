@@ -101,6 +101,10 @@ class PeelContentDelegate(
         host.onFirstContentfulPaint()
     }
 
+    override fun onMetaViewportFitChange(session: GeckoSession, viewportFit: String) {
+        host.onViewportFitChange(viewportFit == "cover")
+    }
+
     override fun onCloseRequest(session: GeckoSession) {
         host.runOnUi { host.onWindowCloseRequest() }
     }

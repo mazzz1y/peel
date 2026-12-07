@@ -218,6 +218,7 @@
     <string name="setting_allow_cert_bypass">HTTPS त्रुटियों को बायपास करने की अनुमति दें</string>
     <string name="setting_basic_auth">HTTP प्राधिकरण</string>
     <string name="setting_dynamic_status_bar">डायनामिक स्टेटस बार</string>
+    <string name="setting_allow_status_bar_fill">पेजों को स्टेटस बार भरने दें</string>
     <string name="setting_browser_controls">ब्राउज़र नियंत्रण</string>
     <string name="browser_controls_off">बंद</string>
     <string name="browser_controls_button">फ़्लोटिंग बटन</string>
@@ -452,6 +453,7 @@
     <string name="setting_web_content_scale_desc">डिस्प्ले घनत्व बदलता है</string>
     <string name="setting_bottom_search_desc">जोड़ें और खोज बटन की अदला-बदली करता है</string>
     <string name="setting_dynamic_status_bar_desc">सिस्टम बार theme-color अनुसार</string>
+    <string name="setting_allow_status_bar_fill_desc">viewport-fit=cover का समर्थन</string>
     <string name="show_progress_bar_during_page_load_desc">निचले किनारे पर प्रगति बार</string>
     <string name="show_fullscreen_desc">Immersive mode, स्वाइप पर बार</string>
     <string name="setting_pull_to_refresh_desc">नीचे स्वाइप से पेज रीलोड</string>

@@ -218,6 +218,7 @@
     <string name="setting_allow_cert_bypass">HTTPS ত্রুটি বাইপাস করার অনুমতি দিন</string>
     <string name="setting_basic_auth">HTTP অনুমোদন</string>
     <string name="setting_dynamic_status_bar">ডায়নামিক স্ট্যাটাস বার</string>
+    <string name="setting_allow_status_bar_fill">পেজকে স্ট্যাটাস বার ভরাতে দিন</string>
     <string name="setting_browser_controls">ব্রাউজার নিয়ন্ত্রণ</string>
     <string name="browser_controls_off">বন্ধ</string>
     <string name="browser_controls_button">ভাসমান বোতাম</string>
@@ -452,6 +453,7 @@
     <string name="setting_web_content_scale_desc">পেজের প্রদর্শন ঘনত্ব বদলায়</string>
     <string name="setting_bottom_search_desc">যোগ ও অনুসন্ধান বোতাম অদলবদল করে</string>
     <string name="setting_dynamic_status_bar_desc">সিস্টেম বার theme-color নেয়</string>
+    <string name="setting_allow_status_bar_fill_desc">viewport-fit=cover সমর্থন</string>
     <string name="show_progress_bar_during_page_load_desc">নিচের প্রান্তে অগ্রগতি বার</string>
     <string name="show_fullscreen_desc">Immersive mode, সোয়াইপে বার</string>
     <string name="setting_pull_to_refresh_desc">নিচে টানলে পেজ রিলোড হয়</string>

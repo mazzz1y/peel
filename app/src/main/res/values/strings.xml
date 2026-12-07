@@ -292,6 +292,7 @@
     <string name="setting_always_https">HTTPS only</string>
     <string name="setting_basic_auth">HTTP authorization</string>
     <string name="setting_dynamic_status_bar">Dynamic status bar</string>
+    <string name="setting_allow_status_bar_fill">Allow pages to fill the status bar</string>
     <string name="setting_browser_controls">Browser controls</string>
     <string name="browser_controls_off">Off</string>
     <string name="browser_controls_button">Floating button</string>
@@ -473,6 +474,7 @@
     <string name="setting_web_content_scale_desc">Overrides page display density</string>
     <string name="setting_bottom_search_desc">Swaps the add and search buttons</string>
     <string name="setting_dynamic_status_bar_desc">System bars follow theme-color</string>
+    <string name="setting_allow_status_bar_fill_desc">Support viewport-fit=cover</string>
     <string name="show_progress_bar_during_page_load_desc">Progress bar at the bottom edge</string>
     <string name="show_fullscreen_desc">Immersive mode, swipe shows bars</string>
     <string name="setting_pull_to_refresh_desc">Swipe-down gesture reloads the page</string>

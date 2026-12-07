@@ -534,6 +534,7 @@ class BrowserActivity : BaseSessionHost() {
         closeFindInPage()
         (geckoSession?.contentDelegate as? PeelContentDelegate)?.exitFullscreen()
         closeGeckoSession()
+        forgetViewportFit()
 
         currentUrl = ""
         lastLoadedUrl = ""
@@ -628,6 +629,7 @@ class BrowserActivity : BaseSessionHost() {
     private fun applyVisualSettings(settings: EffectiveSettings) {
         applyWindowFlags(settings)
         pullToRefreshController.update(settings)
+        applyStatusBarFill()
         if (settings.showFullscreen || isWebFullscreen) systemBarController.hide() else systemBarController.show(false)
     }
 

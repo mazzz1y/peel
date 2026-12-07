@@ -211,6 +211,7 @@
     <string name="setting_allow_cert_bypass">Cho phép bỏ qua lỗi HTTPS</string>
     <string name="setting_basic_auth">Xác thực HTTP</string>
     <string name="setting_dynamic_status_bar">Thanh trạng thái động</string>
+    <string name="setting_allow_status_bar_fill">Cho phép trang lấp đầy thanh trạng thái</string>
     <string name="setting_browser_controls">Điều khiển trình duyệt</string>
     <string name="browser_controls_off">Tắt</string>
     <string name="browser_controls_button">Nút nổi</string>
@@ -437,6 +438,7 @@
     <string name="setting_web_content_scale_desc">Ghi đè mật độ hiển thị trang</string>
     <string name="setting_bottom_search_desc">Hoán đổi nút thêm và nút tìm kiếm</string>
     <string name="setting_dynamic_status_bar_desc">Thanh hệ thống theo theme-color</string>
+    <string name="setting_allow_status_bar_fill_desc">Hỗ trợ viewport-fit=cover</string>
     <string name="show_progress_bar_during_page_load_desc">Thanh tiến trình ở cạnh dưới</string>
     <string name="show_fullscreen_desc">Immersive mode, vuốt để hiện thanh</string>
     <string name="setting_pull_to_refresh_desc">Vuốt xuống để tải lại trang</string>

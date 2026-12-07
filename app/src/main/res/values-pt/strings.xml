@@ -225,6 +225,7 @@
     <string name="setting_allow_cert_bypass">Permitir ignorar erros HTTPS</string>
     <string name="setting_basic_auth">Autorização HTTP</string>
     <string name="setting_dynamic_status_bar">Barra de status dinâmica</string>
+    <string name="setting_allow_status_bar_fill">Permitir que as páginas preencham a barra de status</string>
     <string name="setting_browser_controls">Controles do navegador</string>
     <string name="browser_controls_off">Desligado</string>
     <string name="browser_controls_button">Botão flutuante</string>
@@ -467,6 +468,7 @@
     <string name="setting_web_content_scale_desc">Altera a densidade de exibição</string>
     <string name="setting_bottom_search_desc">Troca os botões de adicionar e pesquisar</string>
     <string name="setting_dynamic_status_bar_desc">Barras do sistema seguem theme-color</string>
+    <string name="setting_allow_status_bar_fill_desc">Suporta viewport-fit=cover</string>
     <string name="show_progress_bar_during_page_load_desc">Barra de progresso na borda inferior</string>
     <string name="show_fullscreen_desc">Immersive mode, deslize mostra barras</string>
     <string name="setting_pull_to_refresh_desc">Gesto para baixo recarrega a página</string>

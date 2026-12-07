@@ -211,6 +211,7 @@
     <string name="setting_allow_cert_bypass">HTTPS エラーのバイパスを許可</string>
     <string name="setting_basic_auth">HTTP 認証</string>
     <string name="setting_dynamic_status_bar">ダイナミックステータスバー</string>
+    <string name="setting_allow_status_bar_fill">ページがステータスバーまで表示されるのを許可</string>
     <string name="setting_browser_controls">ブラウザーコントロール</string>
     <string name="browser_controls_off">オフ</string>
     <string name="browser_controls_button">フローティングボタン</string>
@@ -437,6 +438,7 @@
     <string name="setting_web_content_scale_desc">ページの表示密度を上書き</string>
     <string name="setting_bottom_search_desc">追加ボタンと検索ボタンを入れ替えます</string>
     <string name="setting_dynamic_status_bar_desc">システムバーがtheme-colorに追従</string>
+    <string name="setting_allow_status_bar_fill_desc">viewport-fit=cover に対応</string>
     <string name="show_progress_bar_during_page_load_desc">画面下端の進捗バー</string>
     <string name="show_fullscreen_desc">Immersive mode、スワイプでバー表示</string>
     <string name="setting_pull_to_refresh_desc">下スワイプでページを再読み込み</string>

@@ -1,6 +1,7 @@
 package wtf.mazy.peel.ui.browser
 
 import android.animation.ValueAnimator
+import android.graphics.Color
 import android.view.View
 import android.view.Window
 import androidx.core.graphics.ColorUtils
@@ -26,7 +27,21 @@ class SystemBarController(
     private var bottomAnimator: ValueAnimator? = null
     private var dimAnimator: ValueAnimator? = null
     private var dimFraction = 0f
+    private var statusBarCovered = false
+    private var pageTopColor = Color.WHITE
     var suppressNextAnimation = false
+
+    fun setStatusBarCovered(covered: Boolean) {
+        if (statusBarCovered == covered) return
+        statusBarCovered = covered
+        applyTop(currentTopColor ?: getThemeColor())
+    }
+
+    fun setPageTopColor(color: Int) {
+        if (pageTopColor == color) return
+        pageTopColor = color
+        if (statusBarCovered) applyTop(currentTopColor ?: getThemeColor())
+    }
 
     fun attach(statusBarScrim: View?, navigationBarScrim: View?, applyDynamicColor: Boolean) {
         this.statusBarScrim = statusBarScrim
@@ -158,9 +173,10 @@ class SystemBarController(
     private fun applyTop(color: Int) {
         currentTopColor = color
         val rendered = dimmed(color)
-        statusBarScrim?.setBackgroundColor(rendered)
+        statusBarScrim?.setBackgroundColor(if (statusBarCovered) Color.TRANSPARENT else rendered)
+        val underIcons = if (statusBarCovered) dimmed(pageTopColor) else rendered
         insetsController.isAppearanceLightStatusBars =
-            ColorUtils.calculateLuminance(rendered) > 0.5
+            ColorUtils.calculateLuminance(underIcons) > 0.5
     }
 
     private fun applyBottom(color: Int) {

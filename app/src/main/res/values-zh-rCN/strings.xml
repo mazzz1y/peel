@@ -211,6 +211,7 @@
     <string name="setting_allow_cert_bypass">允许绕过 HTTPS 错误</string>
     <string name="setting_basic_auth">HTTP 授权</string>
     <string name="setting_dynamic_status_bar">动态状态栏</string>
+    <string name="setting_allow_status_bar_fill">允许页面填充状态栏</string>
     <string name="setting_browser_controls">浏览器控件</string>
     <string name="browser_controls_off">关</string>
     <string name="browser_controls_button">悬浮按钮</string>
@@ -437,6 +438,7 @@
     <string name="setting_web_content_scale_desc">覆盖页面显示密度</string>
     <string name="setting_bottom_search_desc">交换添加与搜索按钮</string>
     <string name="setting_dynamic_status_bar_desc">系统栏跟随 theme-color</string>
+    <string name="setting_allow_status_bar_fill_desc">支持 viewport-fit=cover</string>
     <string name="show_progress_bar_during_page_load_desc">底部边缘显示进度条</string>
     <string name="show_fullscreen_desc">Immersive mode，滑动显示系统栏</string>
     <string name="setting_pull_to_refresh_desc">下滑手势重新加载页面</string>

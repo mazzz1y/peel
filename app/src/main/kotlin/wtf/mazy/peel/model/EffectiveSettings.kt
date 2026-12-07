@@ -57,6 +57,7 @@ data class EffectiveSettings(
     val sensorAllowedDomains: List<String>,
     val bottomSearch: Boolean,
     val defaultForSite: Boolean,
+    val allowStatusBarFill: Boolean,
 ) {
     fun upgradeUrl(url: String): String =
         if (alwaysHttps && url.startsWith("http://")) {
@@ -118,6 +119,7 @@ fun WebAppSettings.effective(vararg parents: WebAppSettings): EffectiveSettings 
         sensorAllowedDomains = resolved.sensorAllowedDomains.orEmpty(),
         bottomSearch = resolved.value(WebAppSettings::isBottomSearch),
         defaultForSite = resolved.value(WebAppSettings::isDefaultForSite),
+        allowStatusBarFill = resolved.value(WebAppSettings::isAllowStatusBarFill),
     )
 }
 

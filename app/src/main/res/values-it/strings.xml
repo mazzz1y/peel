@@ -185,6 +185,7 @@
     <string name="setting_allow_cert_bypass">Consenti di ignorare errori HTTPS</string>
     <string name="setting_basic_auth">Autorizzazione HTTP</string>
     <string name="setting_dynamic_status_bar">Colore dinamico della barra di stato</string>
+    <string name="setting_allow_status_bar_fill">Consenti alle pagine di riempire la barra di stato</string>
     <string name="setting_browser_controls">Controlli del browser</string>
     <string name="browser_controls_off">Disattivato</string>
     <string name="browser_controls_button">Pulsante flottante</string>
@@ -467,6 +468,7 @@
     <string name="setting_web_content_scale_desc">Modifica la densità della pagina</string>
     <string name="setting_bottom_search_desc">Scambia i pulsanti aggiungi e cerca</string>
     <string name="setting_dynamic_status_bar_desc">Barre di sistema secondo theme-color</string>
+    <string name="setting_allow_status_bar_fill_desc">Supporta viewport-fit=cover</string>
     <string name="show_progress_bar_during_page_load_desc">Barra di avanzamento in basso</string>
     <string name="show_fullscreen_desc">Immersive mode, swipe mostra barre</string>
     <string name="setting_pull_to_refresh_desc">Swipe in giù ricarica la pagina</string>
