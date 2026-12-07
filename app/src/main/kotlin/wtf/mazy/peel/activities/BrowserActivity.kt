@@ -460,6 +460,7 @@ class BrowserActivity : BaseSessionHost() {
     }
 
     override fun onFirstContentfulPaint() {
+        requestInsetsUpdate()
         crashRecoveryCount = 0
     }
 
@@ -629,6 +630,7 @@ class BrowserActivity : BaseSessionHost() {
 
     private fun applyVisualSettings(settings: EffectiveSettings) {
         applyWindowFlags(settings)
+        applyBrowserSystemBarSettings(settings.avoidSystemBars)
         pullToRefreshController.update(settings)
         if (settings.showFullscreen || isWebFullscreen) systemBarController.hide() else systemBarController.show(false)
     }

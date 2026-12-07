@@ -46,7 +46,7 @@ class StringListConverter {
         ProxyEntity::class,
         PushSubscriptionEntity::class,
     ],
-    version = 32,
+    version = 33,
     exportSchema = true,
 )
 @TypeConverters(StringMapConverter::class, StringListConverter::class)
@@ -118,6 +118,7 @@ abstract class AppDatabase : RoomDatabase() {
             "sensorAllowedDomains" to "TEXT",
             "isBottomSearch" to "INTEGER",
             "isDefaultForSite" to "INTEGER",
+            "isAvoidSystemBars" to "INTEGER",
         )
 
         private fun tableColumns(db: SupportSQLiteDatabase, table: String): Set<String> {
@@ -460,6 +461,7 @@ abstract class AppDatabase : RoomDatabase() {
             settingsColumnsMigration(29, 30),
             settingsColumnsMigration(30, 31),
             settingsColumnsMigration(31, 32),
+            settingsColumnsMigration(32, 33),
         )
 
         fun getInstance(context: Context): AppDatabase {

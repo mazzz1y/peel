@@ -367,6 +367,12 @@ object SettingRegistry {
                 section = SettingSection.APPEARANCE,
             ),
             SettingDefinition.BooleanSetting(
+                SettingField(WebAppSettings::isAvoidSystemBars, true),
+                R.string.setting_avoid_system_bars,
+                R.string.setting_avoid_system_bars_desc,
+                SettingCategory.APPEARANCE,
+            ),
+            SettingDefinition.BooleanSetting(
                 SettingField(WebAppSettings::isDynamicStatusBar, true, ApplyTiming.WEBAPP_RESTART),
                 R.string.setting_dynamic_status_bar,
                 R.string.setting_dynamic_status_bar_desc,

@@ -104,6 +104,9 @@ abstract class SessionPageActivity : BaseSessionHost() {
 
     override fun onResume() {
         super.onResume()
+        if (!showToolbar) {
+            applyBrowserSystemBarSettings((ownerSettings ?: effectiveSettings).avoidSystemBars)
+        }
         appLock.applyRecentsProtection()
         appLock.showPromptIfNeeded {}
     }
@@ -132,5 +135,7 @@ abstract class SessionPageActivity : BaseSessionHost() {
     protected open fun onPageTitleChanged(title: String?) = Unit
 
     override fun onPageStarted() = Unit
-    override fun onFirstContentfulPaint() = Unit
+    override fun onFirstContentfulPaint() {
+        if (!showToolbar) requestInsetsUpdate()
+    }
 }
