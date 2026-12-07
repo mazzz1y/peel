@@ -29,6 +29,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.graphics.Insets
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
@@ -54,6 +55,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.PanZoomController
+import org.mozilla.geckoview.PeelSafeArea
 import org.mozilla.geckoview.ScreenLength
 import org.mozilla.geckoview.StorageController
 import wtf.mazy.peel.R
@@ -131,6 +133,7 @@ abstract class BaseSessionHost :
     protected var browserControls: BrowserControls? = null
     protected var appliedControlsMode: Int? = null
     private var browserControlsFullscreen = false
+    private var avoidSystemBars = true
     protected var findInPage: FindInPageView? = null
     private var virtualCursor: VirtualCursorController? = null
     protected var isFullscreen: Boolean = false
@@ -375,6 +378,16 @@ abstract class BaseSessionHost :
             scrimColor = ContextCompat.getColor(this, R.color.floating_controls_scrim),
             setFullscreen = { isFullscreen = it },
         )
+    }
+
+    /** 更新网页与系统栏的布局。 / Updates how web content fits around the system bars. */
+    protected fun applyBrowserSystemBarSettings(avoid: Boolean) {
+        if (avoidSystemBars == avoid) return
+        avoidSystemBars = avoid
+        val alpha = if (avoid) 1f else 0f
+        statusBarScrim?.alpha = alpha
+        navigationBarScrim?.alpha = alpha
+        requestInsetsUpdate()
     }
 
     protected val pullToRefreshController by lazy {
@@ -1000,16 +1013,21 @@ abstract class BaseSessionHost :
         val root = browserRoot ?: return
         val insetTypes = WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout()
+        root.viewTreeObserver.addOnGlobalLayoutListener { requestInsetsUpdate() }
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val sys = insets.getInsets(insetTypes)
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             statusBarScrim?.let {
-                it.layoutParams.height = sys.top
-                it.requestLayout()
+                if (it.layoutParams.height != sys.top) {
+                    it.layoutParams.height = sys.top
+                    it.requestLayout()
+                }
             }
             navigationBarScrim?.let {
-                it.layoutParams.height = sys.bottom
-                it.requestLayout()
+                if (it.layoutParams.height != sys.bottom) {
+                    it.layoutParams.height = sys.bottom
+                    it.requestLayout()
+                }
             }
             // the cutout inset survives a system-bar hide, so it has to be dropped explicitly
             val content = if (isFullscreen) {
@@ -1019,7 +1037,6 @@ abstract class BaseSessionHost :
             }
             val leftPad = content.left
             val rightPad = content.right
-            val topPad = content.top
             val systemBottom = maxOf(content.bottom, ime.bottom)
             panelControls?.let {
                 val lp = it.layoutParams as FrameLayout.LayoutParams
@@ -1032,9 +1049,28 @@ abstract class BaseSessionHost :
                     it.requestLayout()
                 }
             }
-            applyBrowserContentInsets(leftPad, topPad, rightPad, systemBottom + panelControlsHeight)
+            val avoidBars = avoidSystemBars
+            val browserInsets = if (avoidBars) content else Insets.NONE
+            val panelHeight = panelControlsHeight
+            // 面板始终位于系统栏上方，网页也要为这一整块区域留出空间。
+            val bottom = if (panelHeight > 0) {
+                systemBottom + panelHeight
+            } else {
+                maxOf(browserInsets.bottom, ime.bottom)
+            }
+            applyBrowserContentInsets(browserInsets.left, browserInsets.top, browserInsets.right, bottom)
             browserControls?.onImeVisibilityChanged(ime.bottom > 0)
-            WindowInsetsCompat.CONSUMED
+            root.post {
+                if (avoidBars != avoidSystemBars) return@post
+                val session = geckoSession ?: return@post
+                // 网页容器已留出边距时，清除 Gecko 记录的安全区，避免网页重复留白。
+                val safeArea = if (avoidBars) Insets.NONE else content
+                PeelSafeArea.update(
+                    session, safeArea.top, safeArea.right,
+                    (safeArea.bottom - bottom).coerceAtLeast(0), safeArea.left,
+                )
+            }
+            if (avoidBars) WindowInsetsCompat.CONSUMED else insets
         }
     }
 
