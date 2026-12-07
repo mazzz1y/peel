@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.StorageController
@@ -599,13 +600,14 @@ class BrowserActivity : BaseSessionHost() {
             wtf.mazy.peel.browser.CertStoreBridge.ensure(applicationContext)
             wtf.mazy.peel.browser.CertStoreBridge.awaitCertsReady()
             geckoSession?.let { attachPageBridge(it) }
+            setupThemeColorExtension()
+            coroutineContext.ensureActive()
             val offered = startLoad.issue()
             when {
                 offered != null -> loadURL(offered)
                 restore != null -> geckoSession?.restoreState(restore)
                 else -> loadURL(url)
             }
-            setupThemeColorExtensionIfEnabled()
             setupMediaPlayback(settings)
             autoReloadController.start(settings)
         }

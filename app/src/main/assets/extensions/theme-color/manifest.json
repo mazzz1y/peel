@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Theme Color",
-  "version": "12",
+  "version": "15",
   "browser_specific_settings": {
     "gecko": {
       "id": "theme-color@peel.mazy.wtf"
@@ -15,6 +15,17 @@
       "js": [
         "content.js"
       ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "vibration.js"
+      ],
+      "all_frames": true,
       "run_at": "document_start"
     }
   ],

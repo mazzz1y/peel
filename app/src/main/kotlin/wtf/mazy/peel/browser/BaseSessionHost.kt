@@ -10,6 +10,9 @@ import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.util.TypedValue
@@ -35,6 +38,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
@@ -49,6 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
@@ -56,6 +61,7 @@ import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.PanZoomController
 import org.mozilla.geckoview.ScreenLength
 import org.mozilla.geckoview.StorageController
+import org.mozilla.geckoview.WebExtension
 import wtf.mazy.peel.R
 import wtf.mazy.peel.gecko.ExtensionStateListener
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider
@@ -484,12 +490,50 @@ abstract class BaseSessionHost :
         }
     }
 
-    protected suspend fun setupThemeColorExtensionIfEnabled() {
-        if (!effectiveSettings.dynamicStatusBar) return
+    /** 连接内置扩展提供的网页功能。 / Connects the web features provided by the built-in extension. */
+    protected suspend fun setupThemeColorExtension() {
         val session = geckoSession ?: return
         val delegate = session.contentDelegate as? PeelContentDelegate ?: return
         val ext = GeckoRuntimeProvider.ensureThemeColorExtension(applicationContext) ?: return
+        if (geckoSession !== session) return
         delegate.setupThemeColorExtension(ext, session)
+        session.webExtensionController.setMessageDelegate(
+            ext,
+            object : WebExtension.MessageDelegate {
+                override fun onMessage(
+                    nativeApp: String,
+                    message: Any,
+                    sender: WebExtension.MessageSender,
+                ): GeckoResult<Any>? {
+                    if (sender.environmentType != WebExtension.MessageSender.ENV_TYPE_CONTENT_SCRIPT ||
+                        sender.session !== session || message !is JSONObject
+                    ) return null
+                    if (geckoSession !== session || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+                        !hasWindowFocus()
+                    ) return null
+                    val url = Uri.parse(sender.url)
+                    if ((url.scheme != "http" && url.scheme != "https") || url.host.isNullOrEmpty()) return null
+
+                    val values = message.optJSONArray("pattern") ?: return null
+                    if (values.length() > 20) return null
+                    val pattern = LongArray(values.length()) { index ->
+                        val duration = (values.opt(index) as? Number)?.toDouble() ?: return null
+                        if (duration !in 0.0..10_000.0 || duration % 1.0 != 0.0) return null
+                        duration.toLong()
+                    }
+                    @Suppress("DEPRECATION")
+                    val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+                        getSystemService(VibratorManager::class.java)?.defaultVibrator
+                    } else {
+                        getSystemService(Vibrator::class.java)
+                    } ?: return null
+                    if (pattern.all { it == 0L }) vibrator.cancel()
+                    else vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0L) + pattern, -1))
+                    return null
+                }
+            },
+            "peelVibration",
+        )
     }
 
     protected fun bindDelegates(

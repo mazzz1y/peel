@@ -59,7 +59,7 @@ class PopupActivity : SessionPageActivity() {
         extensionActions.attach(popup)
         displaySession(popup)
         attachSystemBars()
-        lifecycleScope.launch { setupThemeColorExtensionIfEnabled() }
+        lifecycleScope.launch { setupThemeColorExtension() }
         loadTranslationSupport()
     }
 
