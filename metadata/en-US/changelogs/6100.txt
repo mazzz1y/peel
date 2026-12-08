@@ -1,3 +1,5 @@
+- Add "Allow pages to fill the status bar" for sites built to draw under the system bars
+- Keep Peel's buttons in place in fullscreen, hide the floating button while typing
 - Ask before a site uses a passkey of its related domain
 - Show only the best matches in the link sheet
 - Fix site notifications not arriving with an ad blocker until Peel is opened
