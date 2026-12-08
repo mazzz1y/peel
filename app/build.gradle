@@ -9,7 +9,7 @@ plugins {
     id 'com.github.triplet.play'
 }
 
-def geckoviewVersion = "161.0.20261130185826"
+def geckoviewVersion = "162.0.20261204170453"
 
 android {
     compileSdkVersion = "android-37.2"
