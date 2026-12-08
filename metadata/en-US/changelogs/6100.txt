@@ -4,3 +4,5 @@
 - Show only the best matches in the link sheet
 - Fix site notifications not arriving with an ad blocker until Peel is opened
 - Fix the empty page error flashing when opening a notification
+- Update GeckoView to 162.0.20261204170453
+- Other fixes and improvements
