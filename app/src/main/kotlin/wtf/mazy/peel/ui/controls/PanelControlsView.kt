@@ -4,8 +4,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import androidx.core.view.doOnLayout
+import androidx.core.view.updatePadding
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import wtf.mazy.peel.R
+import wtf.mazy.peel.util.setMarginsIfChanged
 import kotlin.math.abs
 
 class PanelControlsView(
@@ -19,6 +21,8 @@ class PanelControlsView(
 
     private val scrollThresholdPx =
         context.resources.getDimensionPixelSize(R.dimen.bar_controls_scroll_threshold)
+    private val paddingPx =
+        context.resources.getDimensionPixelSize(R.dimen.bar_controls_padding_horizontal)
 
     private var hostHidden = false
     private var scrollHidden = false
@@ -62,6 +66,14 @@ class PanelControlsView(
         if (abs(delta) < scrollThresholdPx) return
         lastScrollY = scrollY
         setScrollHidden(delta > 0)
+    }
+
+    // padding, not margin: the panel's background fills the strip beside the cutout, its buttons don't
+    override fun onInsets(insets: ControlsInsets) {
+        val dock = insets.dock
+        val clear = insets.dockPadding
+        container.setMarginsIfChanged(left = dock.left, right = dock.right, bottom = dock.bottom)
+        root.updatePadding(left = paddingPx + clear.left, right = paddingPx + clear.right)
     }
 
     override fun reservedBottomHeight(): Int =

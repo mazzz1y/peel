@@ -16,6 +16,8 @@ import androidx.core.view.doOnLayout
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import org.mozilla.geckoview.GeckoSession
 import wtf.mazy.peel.R
+import wtf.mazy.peel.ui.controls.ControlsInsets
+import wtf.mazy.peel.util.setMarginsIfChanged
 
 class FindInPageView(
     private val parent: FrameLayout,
@@ -84,6 +86,8 @@ class FindInPageView(
         query.requestFocus()
         query.post { showKeyboard() }
     }
+
+    fun setInsets(insets: ControlsInsets) = root.setMarginsIfChanged(bottom = marginPx + insets.keyboardOverlap)
 
     fun remove() {
         if (dismissing) return

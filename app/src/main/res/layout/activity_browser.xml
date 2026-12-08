@@ -38,12 +38,30 @@
 
     </FrameLayout>
 
+    <View
+        android:id="@+id/pageDim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="@color/floating_controls_scrim"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/controlsLayer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <FrameLayout
         android:id="@+id/panelControls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/cursorLayer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <View
         android:id="@+id/statusBarScrim"

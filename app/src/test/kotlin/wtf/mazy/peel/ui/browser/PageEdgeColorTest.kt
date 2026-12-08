@@ -8,7 +8,7 @@ class PageEdgeColorTest {
     private data class Case(val name: String, val candidates: List<Int>, val expected: Int)
 
     @Test
-    fun colourUnderTheStatusBarComesFromThePageOnly() {
+    fun colourUnderABarComesFromThePageOnly() {
         val white = 0xFFFFFFFF.toInt()
         val dark = 0xFF121212.toInt()
         val red = 0xFFCC0000.toInt()
@@ -19,7 +19,7 @@ class PageEdgeColorTest {
             Case("translucent header is skipped", listOf(halfRed, dark), dark),
             Case("only translucent: white canvas", listOf(halfRed), white),
         ).forEach {
-            assertEquals(it.name, it.expected, PageEdgeColor.underStatusBar(it.candidates))
+            assertEquals(it.name, it.expected, PageEdgeColor.underBar(it.candidates))
         }
     }
 }

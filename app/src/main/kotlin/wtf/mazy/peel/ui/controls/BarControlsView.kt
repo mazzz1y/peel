@@ -6,8 +6,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import wtf.mazy.peel.R
@@ -39,6 +37,7 @@ class BarControlsView(
     private var tracking = false
     private var trackingStartY = 0f
     private var lastContentScrollY = 0
+    private var insets = ControlsInsets()
 
     init {
         root.layoutParams = FrameLayout.LayoutParams(
@@ -54,8 +53,9 @@ class BarControlsView(
         root.doOnLayout { it.translationY = hiddenOffset() }
     }
 
-    override fun onImeVisibilityChanged(visible: Boolean) {
-        if (!visible || destroyed || hostHidden || !(shown || tracking)) return
+    override fun onInsets(insets: ControlsInsets) {
+        this.insets = insets
+        if (!insets.imeShown || destroyed || hostHidden || !(shown || tracking)) return
         tracking = false
         animateTo(hidden = true)
     }
@@ -163,19 +163,19 @@ class BarControlsView(
      * while hidden, so its own bounds cannot describe the zone; anchor to the parent instead.
      * The host hands over window-space events, while the parent may sit inside system-bar
      * margins, so the point is first brought into the parent's own coordinates.
+     * A swipe starting in the system's bottom gesture zone goes home, so the zone ends above it.
      */
     private fun isInTriggerZone(event: MotionEvent): Boolean {
-        if (isImeVisible() || root.height == 0) return false
+        if (insets.imeShown || root.height == 0) return false
         parent.getLocationInWindow(parentLocation)
         val x = event.x - parentLocation[0]
         val y = event.y - parentLocation[1]
-        return y >= parent.height - edgeTriggerHeightPx &&
+        val zoneBottom = parent.height - insets.homeGestureOverlap
+        return y >= zoneBottom - edgeTriggerHeightPx &&
+                y < zoneBottom &&
                 x >= root.left &&
                 x <= root.right
     }
-
-    private fun isImeVisible(): Boolean =
-        ViewCompat.getRootWindowInsets(root)?.isVisible(WindowInsetsCompat.Type.ime()) == true
 
     private fun hiddenOffset(): Float = (root.height + bottomMarginPx).toFloat()
 

@@ -15,9 +15,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.google.android.material.card.MaterialCardView
@@ -25,9 +22,11 @@ import wtf.mazy.peel.R
 import wtf.mazy.peel.ui.controls.ActionViews
 import wtf.mazy.peel.ui.controls.BrowserControls
 import wtf.mazy.peel.ui.controls.ControlAction
+import wtf.mazy.peel.ui.controls.ControlsInsets
 
 class FloatingControlsView(
     private val parent: FrameLayout,
+    private val dim: View,
     webAppUuid: String,
     private val actions: List<ControlAction>,
     private val onExpandedChange: ((expanded: Boolean, durationMs: Long) -> Unit)? = null,
@@ -70,7 +69,6 @@ class FloatingControlsView(
     private val dividerInsetPx = res.getDimensionPixelSize(R.dimen.floating_controls_divider_inset)
     private val dividerHeightPx = res.getDimensionPixelSize(R.dimen.divider_height)
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-    private val scrimColor = ContextCompat.getColor(context, R.color.floating_controls_scrim)
 
     private val buttonPrefs = Prefs(context, webAppUuid)
 
@@ -82,15 +80,12 @@ class FloatingControlsView(
                 gapPx * (actions.size - 1).coerceAtLeast(0) +
                 panelPaddingPx * 2
 
-    /** The parent's extent along one axis, with the bar insets at each end and the trigger's position. */
-    private class AxisFrame(val near: Int, val far: Int, val extent: Int, val triggerPos: Float)
+    /** The parent's extent along one axis and the trigger's position on it. */
+    private class AxisFrame(val extent: Int, val triggerPos: Float)
 
-    private fun frame(axis: Axis): AxisFrame {
-        val bars = barsWithinParent()
-        return when (axis) {
-            Axis.VERTICAL -> AxisFrame(bars.top, bars.bottom, parent.height, trigger.y)
-            Axis.HORIZONTAL -> AxisFrame(bars.left, bars.right, parent.width, trigger.x)
-        }
+    private fun frame(axis: Axis): AxisFrame = when (axis) {
+        Axis.VERTICAL -> AxisFrame(parent.height, trigger.y)
+        Axis.HORIZONTAL -> AxisFrame(parent.width, trigger.x)
     }
 
     /**
@@ -98,7 +93,7 @@ class FloatingControlsView(
      * would otherwise run off the edge or sit under the trigger.
      */
     private fun panelSizePx(frame: AxisFrame): Int {
-        val available = frame.extent - frame.near - frame.far - buttonSizePx - panelTriggerGapPx * 2
+        val available = frame.extent - buttonSizePx - panelTriggerGapPx * 2
         if (available <= 0) return contentSizePx
         return contentSizePx.coerceAtMost(available)
     }
@@ -116,7 +111,6 @@ class FloatingControlsView(
     private val panel: MaterialCardView =
         inflater.inflate(R.layout.view_floating_panel, parent, false) as MaterialCardView
     private lateinit var panelContainer: LinearLayout
-    private val scrim: View = createScrim()
 
     private val gestureHandler = GestureHandler()
 
@@ -125,43 +119,28 @@ class FloatingControlsView(
     private var currentAxis = Axis.VERTICAL
     private var builtAxis: Axis? = null
     private var destroyed = false
+    private var hostHidden = false
+    private var imeShown = false
     private val actionViews = ActionViews(parent, beforeAction = ::collapse)
 
     private val layoutChangeListener =
         View.OnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
-            if (r - l != oldR - oldL || b - t != oldB - oldT) {
-                applyPosition()
-                if (expanded) {
-                    expandForward = shouldExpandForward(currentAxis)
-                    applyPanelPivot(currentAxis, expandForward)
-                    positionPanel(expandForward, currentAxis)
-                }
-            }
+            if (r - l != oldR - oldL || b - t != oldB - oldT) relayout()
         }
 
-    private val systemBars: Insets
-        get() = ViewCompat.getRootWindowInsets(parent)
-            ?.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            ?: Insets.NONE
+    override fun onInsets(insets: ControlsInsets) {
+        if (destroyed || imeShown == insets.imeShown) return
+        imeShown = insets.imeShown
+        applyVisibility()
+    }
 
-    /**
-     * The bars' intrusion into the parent, in the parent's own coordinates.
-     *
-     * Insets are measured against the window, but the parent may already be inset away from the
-     * bars; subtracting them again would keep the trigger a bar's width away from the finger.
-     */
-    private fun barsWithinParent(): Insets {
-        val bars = systemBars
-        val origin = IntArray(2).also { parent.getLocationInWindow(it) }
-        val root = parent.rootView
-        return Insets.of(
-            (bars.left - origin[0]).coerceIn(0, bars.left),
-            (bars.top - origin[1]).coerceIn(0, bars.top),
-            (origin[0] + parent.width - (root.width - bars.right)).coerceIn(0, bars.right),
-            (origin[1] + parent.height - (root.height - bars.bottom)).coerceIn(0, bars.bottom),
-        )
+    private fun relayout() {
+        applyPosition()
+        if (expanded) {
+            expandForward = shouldExpandForward(currentAxis)
+            applyPanelPivot(currentAxis, expandForward)
+            positionPanel(expandForward, currentAxis)
+        }
     }
 
     init {
@@ -176,16 +155,27 @@ class FloatingControlsView(
 
     override fun remove() {
         if (destroyed) return
+        if (expanded) collapseInstantly()
         destroyed = true
         cancelAllAnimations()
         parent.removeOnLayoutChangeListener(layoutChangeListener)
-        parent.removeView(scrim)
+        // the dim belongs to the layout and outlives this view; a cancelled fade never hides it
+        dim.setOnClickListener(null)
+        dim.visibility = View.GONE
+        dim.alpha = 0f
         parent.removeView(panel)
         parent.removeView(trigger)
     }
 
     override fun setHidden(hidden: Boolean) {
         if (destroyed) return
+        hostHidden = hidden
+        applyVisibility()
+    }
+
+    // like the Bar, the button steps aside while the keyboard is up instead of moving over it
+    private fun applyVisibility() {
+        val hidden = hostHidden || imeShown
         if (hidden) {
             if (expanded) collapseInstantly()
             gestureHandler.cancel()
@@ -198,7 +188,7 @@ class FloatingControlsView(
         ensurePanelContent(currentAxis)
         panel.alpha = 0f
         panel.visibility = View.INVISIBLE
-        parent.addView(scrim)
+        dim.setOnClickListener { collapse() }
         parent.addView(panel)
         parent.addView(trigger)
     }
@@ -224,18 +214,6 @@ class FloatingControlsView(
     private fun attachListeners() {
         attachTriggerInput()
         parent.addOnLayoutChangeListener(layoutChangeListener)
-    }
-
-    private fun createScrim(): View = View(context).apply {
-        layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT,
-        )
-        setBackgroundColor(scrimColor)
-        alpha = 0f
-        visibility = View.GONE
-        isClickable = true
-        setOnClickListener { collapse() }
     }
 
     private fun populatePanel(axis: Axis) {
@@ -356,13 +334,10 @@ class FloatingControlsView(
     }
 
     private fun moveTriggerTo(x: Float, y: Float) {
-        val bars = barsWithinParent()
-        val minX = bars.left.toFloat()
-        val maxX = (parent.width - bars.right - buttonSizePx).toFloat().coerceAtLeast(minX)
-        val minY = bars.top.toFloat()
-        val maxY = (parent.height - bars.bottom - buttonSizePx).toFloat().coerceAtLeast(minY)
-        trigger.x = x.coerceIn(minX, maxX)
-        trigger.y = y.coerceIn(minY, maxY)
+        val maxX = (parent.width - buttonSizePx).toFloat().coerceAtLeast(0f)
+        val maxY = (parent.height - buttonSizePx).toFloat().coerceAtLeast(0f)
+        trigger.x = x.coerceIn(0f, maxX)
+        trigger.y = y.coerceIn(0f, maxY)
     }
 
     private fun positionPanel(expandForward: Boolean, axis: Axis) {
@@ -373,9 +348,8 @@ class FloatingControlsView(
         } else {
             frame.triggerPos - panelTriggerGapPx - size
         }
-        val min = frame.near.toFloat()
-        val max = (frame.extent - frame.far - size).toFloat().coerceAtLeast(min)
-        val main = preferred.coerceIn(min, max)
+        val max = (frame.extent - size).toFloat().coerceAtLeast(0f)
+        val main = preferred.coerceIn(0f, max)
         when (axis) {
             Axis.VERTICAL -> {
                 if (panel.layoutParams.height != size) {
@@ -402,9 +376,8 @@ class FloatingControlsView(
 
     private fun shouldExpandForward(axis: Axis): Boolean {
         val frame = frame(axis)
-        val forward =
-            frame.extent - frame.far - (frame.triggerPos + buttonSizePx + panelTriggerGapPx)
-        val backward = frame.triggerPos - panelTriggerGapPx - frame.near
+        val forward = frame.extent - (frame.triggerPos + buttonSizePx + panelTriggerGapPx)
+        val backward = frame.triggerPos - panelTriggerGapPx
         return forward >= panelSizePx(frame) || forward >= backward
     }
 
@@ -434,7 +407,7 @@ class FloatingControlsView(
         applyPanelPivot(currentAxis, expandForward)
         showPanel()
         animateTriggerIcons(toClose = true)
-        fadeScrim(visible = true)
+        fadeDim(visible = true)
         onExpandedChange?.invoke(true, ANIM_DURATION_MS)
     }
 
@@ -443,7 +416,7 @@ class FloatingControlsView(
         expanded = false
         hidePanel()
         animateTriggerIcons(toClose = false)
-        fadeScrim(visible = false)
+        fadeDim(visible = false)
         onExpandedChange?.invoke(false, ANIM_DURATION_MS)
     }
 
@@ -460,7 +433,7 @@ class FloatingControlsView(
         triggerIconMenu.rotation = 0f
         triggerIconClose.alpha = 0f
         triggerIconClose.rotation = -ICON_MORPH_ROTATION
-        scrim.apply {
+        dim.apply {
             visibility = View.GONE
             alpha = 0f
         }
@@ -498,11 +471,11 @@ class FloatingControlsView(
         }
     }
 
-    private fun fadeScrim(visible: Boolean) {
-        if (visible) scrim.visibility = View.VISIBLE
-        scrim.swapAnimator {
+    private fun fadeDim(visible: Boolean) {
+        if (visible) dim.visibility = View.VISIBLE
+        dim.swapAnimator {
             alpha(if (visible) SCRIM_ALPHA else 0f)
-            if (!visible) withEndAction { scrim.visibility = View.GONE }
+            if (!visible) withEndAction { dim.visibility = View.GONE }
         }
     }
 
@@ -514,7 +487,7 @@ class FloatingControlsView(
 
     private fun cancelAllAnimations() {
         panel.animate().cancel()
-        scrim.animate().cancel()
+        dim.animate().cancel()
         trigger.animate().cancel()
         triggerIconMenu.animate().cancel()
         triggerIconClose.animate().cancel()

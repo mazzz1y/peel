@@ -31,8 +31,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
@@ -75,6 +73,7 @@ import wtf.mazy.peel.model.onHostOf
 import wtf.mazy.peel.model.ownerFor
 import wtf.mazy.peel.ui.FindInPageView
 import wtf.mazy.peel.ui.FloatingControlsView
+import wtf.mazy.peel.ui.browser.BrowserLayoutController
 import wtf.mazy.peel.ui.browser.ContentInsets
 import wtf.mazy.peel.ui.browser.LinkSheetController
 import wtf.mazy.peel.ui.browser.PageEdgeColor
@@ -125,11 +124,9 @@ abstract class BaseSessionHost :
     protected var swipeRefreshLayout: VerticalSwipeRefreshLayout? = null
     protected var appBar: AppBarLayout? = null
     protected var toolbar: MaterialToolbar? = null
-    protected var statusBarScrim: View? = null
-    protected var navigationBarScrim: View? = null
     protected var browserRoot: View? = null
     protected var browserContent: View? = null
-    protected var panelControls: FrameLayout? = null
+    private var browserLayout: BrowserLayoutController? = null
     protected var browserControls: BrowserControls? = null
     protected var appliedControlsMode: Int? = null
     private var browserControlsFullscreen = false
@@ -137,7 +134,6 @@ abstract class BaseSessionHost :
     private var virtualCursor: VirtualCursorController? = null
     protected var isFullscreen: Boolean = false
     private var pageAsksToCover = false
-    private var pageCoversStatusBar = false
     private var controlsGesture = false
     protected lateinit var navigationDelegate: PeelNavigationDelegate
     protected lateinit var downloadHandler: DownloadHandler
@@ -390,27 +386,25 @@ abstract class BaseSessionHost :
     }
 
     protected fun attachSystemBars() {
-        systemBarController.attach(statusBarScrim, navigationBarScrim, applyDynamicStatusBar)
+        val layout = checkNotNull(browserLayout)
+        systemBarController.attach(layout.statusBarScrim, layout.navigationBarScrim, applyDynamicStatusBar)
     }
 
     override fun onViewportFitChange(covers: Boolean) {
         pageAsksToCover = covers
-        applyStatusBarFill()
+        applyPageFill()
     }
 
-    protected fun applyStatusBarFill() {
-        val covers = ContentInsets.coversStatusBar(
-            pageAsksToCover, effectiveSettings.allowStatusBarFill, showToolbar,
-        )
-        if (pageCoversStatusBar == covers) return
-        pageCoversStatusBar = covers
-        systemBarController.setStatusBarCovered(covers)
-        requestInsetsUpdate()
+    protected fun applyPageFill() {
+        val layout = browserLayout ?: return
+        val fills = ContentInsets.fillsScreen(pageAsksToCover, effectiveSettings.allowStatusBarFill)
+        val fillsBottom = ContentInsets.fillsBottom(fills, hasPanelControls)
+        layout.setPageFill(fills, fillsBottom)
     }
 
     protected fun forgetViewportFit() {
         pageAsksToCover = false
-        applyStatusBarFill()
+        applyPageFill()
     }
 
     protected open fun updateSystemBarColors(top: Int, bottom: Int) {
@@ -654,7 +648,10 @@ abstract class BaseSessionHost :
         val bottom = resolveBarColor(bottomCandidates, metaThemeColor, lastBottomBarColor)
         if (top != null) lastTopBarColor = top
         if (bottom != null) lastBottomBarColor = bottom
-        systemBarController.setPageTopColor(PageEdgeColor.underStatusBar(topCandidates))
+        systemBarController.setPageEdgeColors(
+            PageEdgeColor.underBar(topCandidates),
+            PageEdgeColor.underBar(bottomCandidates),
+        )
         updateSystemBarColors(top ?: themeBackgroundColor, bottom ?: themeBackgroundColor)
     }
 
@@ -992,22 +989,26 @@ abstract class BaseSessionHost :
         browserContent = findViewById(R.id.browserContent)
         appBar = findViewById(R.id.appBar)
         toolbar = findViewById(R.id.toolbar)
-        statusBarScrim = findViewById(R.id.statusBarScrim)
-        navigationBarScrim = findViewById(R.id.navigationBarScrim)
-        panelControls = findViewById(R.id.panelControls)
-        panelControls?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) requestInsetsUpdate()
-        }
 
         if (showToolbar) installToolbarInsetsListener()
-        else installEdgeToEdgeInsetsListener()
+        else browserLayout = BrowserLayoutController(
+            root = checkNotNull(browserRoot),
+            systemBars = systemBarController,
+            isFullscreen = { isFullscreen },
+            panelHeight = { browserControls?.reservedBottomHeight() ?: 0 },
+            onPageTopInset = { pullToRefreshController.setTopInset(it) },
+            onControlsInsets = { insets ->
+                browserControls?.onInsets(insets)
+                findInPage?.setInsets(insets)
+            },
+        )
 
         if (isTelevisionHost()) installVirtualCursor()
     }
 
     private fun installVirtualCursor() {
         virtualCursor = VirtualCursorController(
-            content = browserContent as FrameLayout,
+            content = browserLayout?.cursorLayer ?: browserContent as FrameLayout,
             dispatchTouch = ::dispatchTouchEvent,
             onBackPressedDispatcher = onBackPressedDispatcher,
             onScroll = { dx, dy ->
@@ -1019,72 +1020,6 @@ abstract class BaseSessionHost :
             },
             exitFullscreenIfActive = ::exitFullscreenIfActive,
         )
-    }
-
-    private fun installEdgeToEdgeInsetsListener() {
-        val root = browserRoot ?: return
-        val insetTypes = WindowInsetsCompat.Type.systemBars() or
-                WindowInsetsCompat.Type.displayCutout()
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val sys = insets.getInsets(insetTypes)
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            statusBarScrim?.let {
-                it.layoutParams.height = sys.top
-                it.requestLayout()
-            }
-            navigationBarScrim?.let {
-                it.layoutParams.height = sys.bottom
-                it.requestLayout()
-            }
-            // the cutout inset survives a system-bar hide, so it has to be dropped explicitly
-            val content = if (isFullscreen) {
-                insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            } else {
-                sys
-            }
-            val leftPad = content.left
-            val rightPad = content.right
-            val topPad = ContentInsets.browserTop(pageCoversStatusBar, isFullscreen, content.top)
-            pullToRefreshController.setTopInset(content.top - topPad)
-            val systemBottom = maxOf(content.bottom, ime.bottom)
-            panelControls?.let {
-                val lp = it.layoutParams as FrameLayout.LayoutParams
-                if (lp.leftMargin != leftPad || lp.rightMargin != rightPad ||
-                    lp.bottomMargin != systemBottom
-                ) {
-                    lp.leftMargin = leftPad
-                    lp.rightMargin = rightPad
-                    lp.bottomMargin = systemBottom
-                    it.requestLayout()
-                }
-            }
-            applyBrowserContentInsets(leftPad, topPad, rightPad, systemBottom + panelControlsHeight)
-            browserControls?.onImeVisibilityChanged(ime.bottom > 0)
-            WindowInsetsCompat.CONSUMED
-        }
-    }
-
-    // margins, not padding: padding would paint browserContent's own background into the inset
-    private fun applyBrowserContentInsets(left: Int, top: Int, right: Int, bottom: Int) {
-        val content = browserContent ?: return
-        val lp = content.layoutParams as FrameLayout.LayoutParams
-        if (lp.leftMargin == left && lp.topMargin == top &&
-            lp.rightMargin == right && lp.bottomMargin == bottom
-        ) {
-            return
-        }
-        lp.leftMargin = left
-        lp.topMargin = top
-        lp.rightMargin = right
-        lp.bottomMargin = bottom
-        content.layoutParams = lp
-    }
-
-    private val panelControlsHeight: Int
-        get() = browserControls?.reservedBottomHeight() ?: 0
-
-    protected fun requestInsetsUpdate() {
-        browserRoot?.let { it.post(it::requestApplyInsets) }
     }
 
     private fun installToolbarInsetsListener() {
@@ -1227,16 +1162,16 @@ abstract class BaseSessionHost :
         floatingKey: String,
         actions: List<ControlAction>,
     ): BrowserControls {
-        val parent = findViewById<FrameLayout>(R.id.browserContent)
-        val panel = panelControls
-        return when {
-            mode == WebAppSettings.BROWSER_CONTROLS_BAR -> BarControlsView(parent, actions)
+        val layout = checkNotNull(browserLayout)
+        return when (mode) {
+            WebAppSettings.BROWSER_CONTROLS_BAR -> BarControlsView(layout.controlsLayer, actions)
 
-            mode == WebAppSettings.BROWSER_CONTROLS_PANEL && panel != null ->
-                PanelControlsView(panel, actions, ::requestInsetsUpdate)
+            WebAppSettings.BROWSER_CONTROLS_PANEL ->
+                PanelControlsView(layout.panelContainer, actions, layout::requestUpdate)
 
             else -> FloatingControlsView(
-                parent = parent,
+                parent = layout.controlsLayer,
+                dim = layout.dim,
                 webAppUuid = floatingKey,
                 actions = actions,
                 onExpandedChange = { expanded, durationMs ->
@@ -1244,6 +1179,7 @@ abstract class BaseSessionHost :
                 },
             )
         }.also { controls ->
+            controls.onInsets(layout.controlsInsets)
             controls.setIncognito(sessionPrivateMode)
             controls.setForwardEnabled(canGoForward)
             if (translationsSupported) {
@@ -1283,7 +1219,7 @@ abstract class BaseSessionHost :
     protected fun setBrowserControlsFullscreen(fullscreen: Boolean) {
         browserControlsFullscreen = fullscreen
         updateBrowserControlsVisibility()
-        requestInsetsUpdate()
+        browserLayout?.requestUpdate()
     }
 
     private fun replaceBrowserControls(mode: Int) {
@@ -1293,6 +1229,7 @@ abstract class BaseSessionHost :
         browserControls =
             if (mode == WebAppSettings.BROWSER_CONTROLS_OFF) null else createBrowserControls(mode)
         updateBrowserControlsVisibility()
+        applyPageFill()
         restoreSystemBarColors()
     }
 
@@ -1305,15 +1242,16 @@ abstract class BaseSessionHost :
     protected fun openFindInPage() {
         if (findInPage != null) return
         val session = geckoSession ?: return
+        val layout = checkNotNull(browserLayout)
         findInPage = FindInPageView(
-            parent = findViewById(R.id.browserContent),
+            parent = layout.controlsLayer,
             window = window,
             session = session,
             onClose = {
                 findInPage = null
                 updateBrowserControlsVisibility()
             },
-        )
+        ).also { it.setInsets(layout.controlsInsets) }
         updateBrowserControlsVisibility()
     }
 

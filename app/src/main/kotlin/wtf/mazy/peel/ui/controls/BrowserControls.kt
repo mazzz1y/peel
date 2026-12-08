@@ -119,7 +119,7 @@ interface BrowserControls {
     fun setForwardEnabled(enabled: Boolean)
     fun setIncognito(active: Boolean)
     fun onContentScrolled(scrollY: Int) = Unit
-    fun onImeVisibilityChanged(visible: Boolean) = Unit
+    fun onInsets(insets: ControlsInsets) = Unit
     fun onHostTouchEvent(event: MotionEvent): Boolean = false
     fun reservedBottomHeight(): Int = 0
 }

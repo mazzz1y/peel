@@ -27,20 +27,37 @@ class SystemBarController(
     private var bottomAnimator: ValueAnimator? = null
     private var dimAnimator: ValueAnimator? = null
     private var dimFraction = 0f
-    private var statusBarCovered = false
+    var statusBarCovered = false
+        private set
+    var navigationBarCovered = false
+        private set
     private var pageTopColor = Color.WHITE
+    private var pageBottomColor = Color.WHITE
     var suppressNextAnimation = false
 
-    fun setStatusBarCovered(covered: Boolean) {
-        if (statusBarCovered == covered) return
-        statusBarCovered = covered
-        applyTop(currentTopColor ?: getThemeColor())
+    /** Returns whether anything changed. */
+    fun setBarsCovered(statusBar: Boolean, navigationBar: Boolean): Boolean {
+        if (statusBarCovered == statusBar && navigationBarCovered == navigationBar) return false
+        if (statusBarCovered != statusBar) {
+            statusBarCovered = statusBar
+            applyTop(currentTopColor ?: getThemeColor())
+        }
+        if (navigationBarCovered != navigationBar) {
+            navigationBarCovered = navigationBar
+            applyBottom(currentBottomColor ?: getThemeColor())
+        }
+        return true
     }
 
-    fun setPageTopColor(color: Int) {
-        if (pageTopColor == color) return
-        pageTopColor = color
-        if (statusBarCovered) applyTop(currentTopColor ?: getThemeColor())
+    fun setPageEdgeColors(top: Int, bottom: Int) {
+        if (pageTopColor != top) {
+            pageTopColor = top
+            if (statusBarCovered) applyTop(currentTopColor ?: getThemeColor())
+        }
+        if (pageBottomColor != bottom) {
+            pageBottomColor = bottom
+            if (navigationBarCovered) applyBottom(currentBottomColor ?: getThemeColor())
+        }
     }
 
     fun attach(statusBarScrim: View?, navigationBarScrim: View?, applyDynamicColor: Boolean) {
@@ -182,9 +199,10 @@ class SystemBarController(
     private fun applyBottom(color: Int) {
         currentBottomColor = color
         val rendered = dimmed(color)
-        navigationBarScrim?.setBackgroundColor(rendered)
+        navigationBarScrim?.setBackgroundColor(if (navigationBarCovered) Color.TRANSPARENT else rendered)
+        val underIcons = if (navigationBarCovered) dimmed(pageBottomColor) else rendered
         insetsController.isAppearanceLightNavigationBars =
-            ColorUtils.calculateLuminance(rendered) > 0.5
+            ColorUtils.calculateLuminance(underIcons) > 0.5
     }
 
     private companion object {
