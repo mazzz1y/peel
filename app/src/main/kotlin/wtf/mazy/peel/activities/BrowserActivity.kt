@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -46,6 +47,7 @@ import wtf.mazy.peel.model.EffectiveSettings
 import wtf.mazy.peel.model.WebApp
 import wtf.mazy.peel.ui.browser.AppLockController
 import wtf.mazy.peel.ui.browser.AutoReloadController
+import wtf.mazy.peel.ui.browser.VideoPipController
 import wtf.mazy.peel.ui.extensions.ExtensionActionController
 import wtf.mazy.peel.util.BrowserLauncher
 import wtf.mazy.peel.util.Const
@@ -161,6 +163,15 @@ class BrowserActivity : BaseSessionHost() {
         )
     }
 
+    private val videoPip by lazy {
+        VideoPipController(
+            activity = this,
+            allowed = { isStartupComplete && !isSingleWindowHost() && effectiveSettings.backgroundMediaPlayback },
+            fullscreen = { isWebFullscreen },
+            videoView = { geckoView },
+        )
+    }
+
     private val autoReloadController = AutoReloadController(
         mainHandler = mainHandler,
         onReload = {
@@ -249,6 +260,7 @@ class BrowserActivity : BaseSessionHost() {
             return
         }
         cachedSettings = DataManager.effectiveSettings(webApp)
+        videoPip.update()
         val enabled = effectiveSettings.translatorEnabled
         val pairs = effectiveSettings.autoTranslatePairs
         if (enabled != lastTranslatorEnabled || pairs != lastTranslatorPairs) {
@@ -374,8 +386,6 @@ class BrowserActivity : BaseSessionHost() {
         cachedSettings = DataManager.effectiveSettings(webApp)
         appLock.ownerChanged()
         systemBarController.resetForSwap()
-        mediaPlaybackManager?.release()
-        mediaPlaybackManager = null
 
         val settings = effectiveSettings
         configureSession(settings)
@@ -395,6 +405,28 @@ class BrowserActivity : BaseSessionHost() {
         val uuid = webAppUuid ?: return
         if (DataManager.webApp(uuid) == null) return
         cachedSettings = DataManager.effectiveSettings(webApp)
+        videoPip.update()
+    }
+
+    override fun onWebFullscreenEnter() {
+        super.onWebFullscreenEnter()
+        videoPip.update()
+    }
+
+    override fun onWebFullscreenExit() {
+        super.onWebFullscreenExit()
+        videoPip.update()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        videoPip.onUserLeaveHint()
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        setVideoPip(inPip)
+        if (!inPip) videoPip.update()
     }
 
     override val effectiveSettings: EffectiveSettings
@@ -517,6 +549,7 @@ class BrowserActivity : BaseSessionHost() {
         val settings = effectiveSettings
         bindViews()
         attachSystemBars()
+        geckoView?.addOnLayoutChangeListener(videoPip.onLayout)
 
         downloadHandler = createDownloadHandler()
         navigationDelegate = PeelNavigationDelegate(this)
@@ -533,7 +566,10 @@ class BrowserActivity : BaseSessionHost() {
         translationDelegate?.cancelActive()
         closeFindInPage()
         (geckoSession?.contentDelegate as? PeelContentDelegate)?.exitFullscreen()
+        mediaPlaybackManager?.release()
+        mediaPlaybackManager = null
         closeGeckoSession()
+        videoPip.reset()
         forgetViewportFit()
 
         currentUrl = ""
@@ -614,12 +650,13 @@ class BrowserActivity : BaseSessionHost() {
 
     private fun setupMediaPlayback(settings: EffectiveSettings) {
         mediaPlaybackManager?.release()
-        mediaPlaybackManager = null
         val session = geckoSession ?: return
         val manager = MediaPlaybackManager(
             context = this,
             backgroundPlayback = settings.backgroundMediaPlayback,
             onOrientationRequest = ::applyWebOrientation,
+            onPlayingChanged = videoPip::onPlaying,
+            onFullscreenVideo = videoPip::onFullscreenVideo,
         )
         val contentIntent = BrowserLauncher.buildPendingIntent(webApp, this)
         manager.attach(session, webApp.title, webApp.resolveIcon(), webApp.uuid, contentIntent)

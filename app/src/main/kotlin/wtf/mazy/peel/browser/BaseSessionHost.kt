@@ -1233,8 +1233,14 @@ abstract class BaseSessionHost :
         restoreSystemBarColors()
     }
 
+    protected fun setVideoPip(on: Boolean) {
+        geckoSession?.compositorController?.onPipModeChanged(on)
+        progressBar?.isVisible = !on
+        updateBrowserControlsVisibility()
+    }
+
     private fun updateBrowserControlsVisibility() {
-        val hidden = browserControlsFullscreen || findInPage != null
+        val hidden = browserControlsFullscreen || findInPage != null || isInPictureInPictureMode
         if (hidden) cancelControlsGesture()
         browserControls?.setHidden(hidden)
     }

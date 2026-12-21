@@ -31,7 +31,9 @@ fun Bitmap.toPngBytes(): ByteArray {
 class MediaPlaybackManager(
     context: Context,
     private val backgroundPlayback: Boolean,
-    private val onOrientationRequest: ((Int) -> Unit)? = null,
+    private val onOrientationRequest: (Int) -> Unit,
+    private val onPlayingChanged: (Boolean) -> Unit,
+    private val onFullscreenVideo: (VideoSize?) -> Unit,
 ) : GeckoMediaSession.Delegate {
 
     private val context: Context = context.applicationContext
@@ -122,22 +124,21 @@ class MediaPlaybackManager(
         enabled: Boolean,
         meta: GeckoMediaSession.ElementMetadata?,
     ) {
-        val host = onOrientationRequest ?: return
-        if (!enabled) {
-            host(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
-            return
-        }
         // Exit also arrives with a non-null meta carrying zeroed dimensions.
-        if (meta == null || meta.width <= 0L || meta.height <= 0L) return
-        host(
-            if (meta.height > meta.width) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
-            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        )
+        val video = meta?.takeIf { enabled }?.let { VideoSize.of(it.width, it.height) }
+        onFullscreenVideo(video)
+        when {
+            !enabled -> onOrientationRequest(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+            video == null -> Unit
+            video.height > video.width -> onOrientationRequest(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT)
+            else -> onOrientationRequest(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+        }
     }
 
     override fun onDeactivated(session: GeckoSession, mediaSession: GeckoMediaSession) {
         if (this.mediaSession === mediaSession) {
             this.mediaSession = null
+            onPlayingChanged(false)
         }
         if (!serviceStarted) return
         scheduleDeactivation()
@@ -146,6 +147,7 @@ class MediaPlaybackManager(
     override fun onPlay(session: GeckoSession, mediaSession: GeckoMediaSession) {
         this.mediaSession = mediaSession
         cancelPendingDeactivation()
+        onPlayingChanged(true)
         if (!backgroundPlayback) return
         if (serviceStarted) {
             sendAction(MediaPlaybackService.ACTION_RESUME)
@@ -168,12 +170,14 @@ class MediaPlaybackManager(
 
     override fun onPause(session: GeckoSession, mediaSession: GeckoMediaSession) {
         this.mediaSession = mediaSession
+        onPlayingChanged(false)
         if (!serviceStarted) return
         sendAction(MediaPlaybackService.ACTION_PAUSE)
     }
 
     override fun onStop(session: GeckoSession, mediaSession: GeckoMediaSession) {
         this.mediaSession = mediaSession
+        onPlayingChanged(false)
         if (!serviceStarted) return
         sendAction(MediaPlaybackService.ACTION_PAUSE)
         scheduleDeactivation()

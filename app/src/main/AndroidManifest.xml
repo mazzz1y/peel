@@ -160,6 +160,7 @@
             android:icon="@mipmap/ic_launcher"
             android:launchMode="singleTask"
             android:roundIcon="@mipmap/ic_launcher"
+            android:supportsPictureInPicture="true"
             android:taskAffinity=""
             android:theme="@style/AppTheme.Browser"
             android:windowSoftInputMode="adjustResize" />
