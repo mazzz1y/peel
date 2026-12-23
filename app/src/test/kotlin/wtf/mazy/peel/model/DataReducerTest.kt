@@ -51,4 +51,38 @@ class DataReducerTest {
             assertEquals("group $group", expected, allocator.nextWebAppOrder(group))
         }
     }
+
+    @Test
+    fun reorderingKeepsRowsMissingFromTheListInPlace() {
+        val before = state(app("a", null, 0), app("b", null, 1), app("c", null, 2), app("x", "work", 7))
+        val cases = listOf(
+            listOf("c", "a", "b") to listOf("c", "a", "b"),
+            listOf("c", "b") to listOf("a", "c", "b"),
+            listOf("c", "gone", "b") to listOf("a", "c", "b"),
+        )
+        cases.forEach { (requested, expected) ->
+            val after = DataReducer.reorderingWebApps(before, requested)
+            val ungrouped = after.webApps.filter { it.groupUuid == null }.sortedBy { it.order }
+            assertEquals("$requested", expected, ungrouped.map { it.uuid })
+            assertEquals("$requested", listOf(0, 1, 2), ungrouped.map { it.order })
+            assertEquals("$requested", 7, after.webApps.single { it.uuid == "x" }.order)
+        }
+    }
+
+    @Test
+    fun reorderingGroupsKeepsAHiddenGroupInPlace() {
+        val groups = listOf("a", "b", "c").mapIndexed { i, uuid -> WebAppGroup(uuid = uuid, order = i) }
+        val after = DataReducer.reorderingGroups(state().copy(groups = groups), listOf("c", "b"))
+        assertEquals(listOf("a", "c", "b"), after.groups.sortedBy { it.order }.map { it.uuid })
+    }
+
+    @Test
+    fun webAppsOfAMissingGroupBecomeUngrouped() {
+        val before = state(app("a", "gone", 0), app("b", null, 4), app("c", "work", 1))
+        val after = DataReducer.withExistingGroups(before)
+        assertEquals(
+            mapOf("a" to (null to 5), "b" to (null to 4), "c" to ("work" to 1)),
+            after.positions(),
+        )
+    }
 }

@@ -242,13 +242,11 @@ class PeelPermissionDelegate(private val host: SessionHost) : GeckoSession.Permi
         val field = DURABLE_PERM_FIELDS.getValue(key)
         memory.remember(origin, key, granted, forSession = true)
         host.hostScope.launch {
-            DataManager.webApp(uuid)?.let { webApp ->
-                val settings = webApp.settings.deepCopy()
+            DataManager.updateWebAppSettings(uuid) { settings ->
                 field.set(
                     settings,
                     if (granted) WebAppSettings.PERMISSION_ON else WebAppSettings.PERMISSION_OFF,
                 )
-                DataManager.replaceWebApp(webApp.copy(settings = settings))
             }
             host.runOnUi {
                 host.reloadEffectiveSettings()

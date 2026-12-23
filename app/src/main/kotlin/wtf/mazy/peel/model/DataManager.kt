@@ -35,6 +35,7 @@ object DataManager {
         data class AddWebApp(val webApp: WebApp, val appendOrder: Boolean) : Action
         data class RemoveWebApp(val uuid: String) : Action
         data class ReplaceWebApp(val webApp: WebApp) : Action
+        class UpdateWebAppSettings(val uuid: String, val change: (WebAppSettings) -> Unit) : Action
         data class MoveWebAppsToGroup(val uuids: List<String>, val groupUuid: String?) : Action
         data class ReorderWebApps(val orderedUuids: List<String>) : Action
 
@@ -263,10 +264,10 @@ object DataManager {
 
     suspend fun persistGlobalSettings() = submit(Action.PersistGlobalSettings)
 
-    suspend fun setGlobalSettings(value: WebApp) = submit(Action.SetGlobalSettings(value))
+    suspend fun setGlobalSettings(value: WebApp) = submit(Action.SetGlobalSettings(value.withOwnSettings()))
 
     suspend fun addWebApp(webApp: WebApp, appendOrder: Boolean = false) =
-        submit(Action.AddWebApp(webApp, appendOrder))
+        submit(Action.AddWebApp(webApp.withOwnSettings(), appendOrder))
 
     suspend fun removeWebApp(uuid: String) = submit(Action.RemoveWebApp(uuid))
 
@@ -274,7 +275,11 @@ object DataManager {
         uuids.forEach { removeWebApp(it) }
     }
 
-    suspend fun replaceWebApp(webApp: WebApp) = submit(Action.ReplaceWebApp(webApp))
+    suspend fun replaceWebApp(webApp: WebApp) = submit(Action.ReplaceWebApp(webApp.withOwnSettings()))
+
+    /** Changes the stored settings in place, so edits made at the same time all survive. */
+    suspend fun updateWebAppSettings(uuid: String, change: (WebAppSettings) -> Unit) =
+        submit(Action.UpdateWebAppSettings(uuid, change))
 
     suspend fun moveWebAppsToGroup(uuids: List<String>, groupUuid: String?) =
         submit(Action.MoveWebAppsToGroup(uuids, groupUuid))
@@ -283,9 +288,9 @@ object DataManager {
         submit(Action.ReorderWebApps(orderedUuids))
 
     suspend fun addGroup(group: WebAppGroup, appendOrder: Boolean = false) =
-        submit(Action.AddGroup(group, appendOrder))
+        submit(Action.AddGroup(group.withOwnSettings(), appendOrder))
 
-    suspend fun replaceGroup(group: WebAppGroup) = submit(Action.ReplaceGroup(group))
+    suspend fun replaceGroup(group: WebAppGroup) = submit(Action.ReplaceGroup(group.withOwnSettings()))
 
     suspend fun removeGroup(group: WebAppGroup, ungroupApps: Boolean) =
         submit(Action.RemoveGroup(group, ungroupApps))
@@ -317,8 +322,6 @@ object DataManager {
 
     suspend fun queryAllWebApps(): List<WebApp> = query { loadAllWebApps() }
 
-    suspend fun queryGroup(uuid: String): WebAppGroup? = query { loadGroup(uuid) }
-
     suspend fun pushSubscriptions(): List<PushSubscriptionEntity> =
         query { loadAllPushSubscriptions() }
 
@@ -349,14 +352,14 @@ object DataManager {
                 repository.persistGlobalSettings(working.globalSettings)
 
             is Action.SetGlobalSettings -> {
-                val value = action.value.withOwnSettings()
-                repository.persistGlobalSettings(value)
-                publish(working.copy(globalSettings = value))
+                repository.persistGlobalSettings(action.value)
+                publish(working.copy(globalSettings = action.value))
             }
 
             is Action.AddWebApp -> handleAddWebApp(action)
             is Action.RemoveWebApp -> handleRemoveWebApp(action)
             is Action.ReplaceWebApp -> handleReplaceWebApp(action)
+            is Action.UpdateWebAppSettings -> handleUpdateWebAppSettings(action)
             is Action.MoveWebAppsToGroup -> handleMoveWebAppsToGroup(action)
             is Action.ReorderWebApps -> handleReorderWebApps(action)
 
@@ -416,7 +419,9 @@ object DataManager {
     private fun handleAddWebApp(action: Action.AddWebApp) {
         if (action.webApp.uuid == Const.GLOBAL_WEBAPP_UUID) return
         val current = working
-        val added = action.webApp.withExistingProxy(current.proxyUuids)
+        val added = action.webApp
+            .copy(groupUuid = action.webApp.groupUuid?.takeIf(current::hasGroup))
+            .withExistingProxy(current.proxyUuids)
         val webApp = if (action.appendOrder) {
             added.copy(order = OrderAllocator(current).nextWebAppOrder(added.groupUuid))
         } else {
@@ -438,7 +443,12 @@ object DataManager {
         if (action.webApp.uuid == Const.GLOBAL_WEBAPP_UUID) return
         val current = working
         val stored = current.webApps.find { it.uuid == action.webApp.uuid } ?: return
-        val replacement = action.webApp.withOwnSettings().withExistingProxy(current.proxyUuids)
+        val requestedGroup = action.webApp.groupUuid
+        val groupUuid =
+            if (requestedGroup == null || current.hasGroup(requestedGroup)) requestedGroup else stored.groupUuid
+        val replacement = action.webApp
+            .copy(groupUuid = groupUuid)
+            .withExistingProxy(current.proxyUuids)
         val webApp = if (replacement.groupUuid == stored.groupUuid) {
             replacement.copy(order = stored.order)
         } else {
@@ -448,7 +458,16 @@ object DataManager {
         publish(current.copy(webApps = current.webApps.replacingOrAppending(webApp) { it.uuid }))
     }
 
+    private fun handleUpdateWebAppSettings(action: Action.UpdateWebAppSettings) {
+        val current = working
+        val stored = current.webApps.find { it.uuid == action.uuid } ?: return
+        val webApp = stored.withOwnSettings().also { action.change(it.settings) }
+        repository.upsertWebApp(webApp)
+        publish(current.copy(webApps = current.webApps.replacingOrAppending(webApp) { it.uuid }))
+    }
+
     private fun handleMoveWebAppsToGroup(action: Action.MoveWebAppsToGroup) {
+        if (action.groupUuid != null && !working.hasGroup(action.groupUuid)) return
         val uuids = action.uuids.toSet()
         val next = DataReducer.movingWebAppsToGroup(working, uuids, action.groupUuid)
         repository.upsertWebApps(next.webApps.filter { it.uuid in uuids })
@@ -475,8 +494,10 @@ object DataManager {
 
     private fun handleReplaceGroup(action: Action.ReplaceGroup) {
         val current = working
-        if (current.groups.none { it.uuid == action.group.uuid }) return
-        val group = action.group.withOwnSettings().withExistingProxy(current.proxyUuids)
+        val stored = current.groups.find { it.uuid == action.group.uuid } ?: return
+        val group = action.group
+            .copy(order = stored.order)
+            .withExistingProxy(current.proxyUuids)
         repository.upsertGroup(group)
         publish(current.copy(groups = current.groups.replacingOrAppending(group) { it.uuid }))
         afterCommit { sideEffects.onShortcutOwnerChanged(group) }
@@ -525,7 +546,7 @@ object DataManager {
         if (current.proxies.none { it.uuid == action.uuid }) return
         repository.deleteProxy(action.uuid)
         publish(
-            withExistingProxies(
+            withExistingReferences(
                 current.copy(proxies = current.proxies.filterNot { it.uuid == action.uuid })
             )
         )
@@ -583,7 +604,7 @@ object DataManager {
             afterCommit { sideEffects.onShortcutsRemoved(staleShortcuts) }
         }
         publish(
-            withExistingProxies(
+            withExistingReferences(
                 DataState(
                     webApps = loadedWebApps,
                     groups = repository.loadAllGroups(),
@@ -595,8 +616,8 @@ object DataManager {
         )
     }
 
-    private fun withExistingProxies(state: DataState): DataState {
-        val next = DataReducer.withExistingProxies(state)
+    private fun withExistingReferences(state: DataState): DataState {
+        val next = DataReducer.withExistingProxies(DataReducer.withExistingGroups(state))
         val changedWebApps = next.webApps.filterIndexed { i, webApp -> webApp !== state.webApps[i] }
         val changedGroups = next.groups.filterIndexed { i, group -> group !== state.groups[i] }
         if (changedWebApps.isNotEmpty()) repository.upsertWebApps(changedWebApps)
@@ -625,7 +646,9 @@ object DataManager {
 
     private fun ensureGlobalSettingsConcrete(source: WebApp): WebApp {
         val settings = source.settings.deepCopy()
-        val hadNulls = WebAppSettings.DEFAULTS.keys.any { settings.getValue(it) == null }
+        val hadNulls = WebAppSettings.DEFAULTS.any { (key, default) ->
+            default != null && settings.getValue(key) == null
+        }
         if (!hadNulls) return source
         settings.ensureAllConcrete()
         val concrete = source.copy(settings = settings)
@@ -651,7 +674,8 @@ object DataManager {
     }
 
     // WebAppSettings is still a mutable bag the settings screens keep editing after they save;
-    // the stored value must not alias it or the next save compares equal and never emits.
+    // a save must not alias it, or an edit made while it waits its turn changes what is stored and
+    // the next save compares equal and never emits.
     private fun WebApp.withOwnSettings(): WebApp = copy(settings = settings.deepCopy())
 
     private fun WebAppGroup.withOwnSettings(): WebAppGroup = copy(settings = settings.deepCopy())

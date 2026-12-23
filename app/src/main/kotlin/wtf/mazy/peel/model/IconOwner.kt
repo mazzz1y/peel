@@ -69,7 +69,15 @@ object IconCache {
         try {
             val file = sourceFile(uuid)
             file.parentFile?.mkdirs()
-            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val partial = File.createTempFile(uuid, null, file.parentFile)
+            try {
+                val written = FileOutputStream(partial).use {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+                if (written) partial.renameTo(file)
+            } finally {
+                partial.delete()
+            }
         } catch (_: Exception) {
         }
         evict(uuid)

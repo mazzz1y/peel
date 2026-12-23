@@ -1,7 +1,9 @@
 package wtf.mazy.peel.ui.entitylist
 
 import androidx.appcompat.app.AppCompatActivity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.showUndoSnackBar
 
@@ -33,7 +35,11 @@ fun scheduleEntityDelete(
                 try {
                     commitDelete(uuids)
                 } finally {
-                    pendingDeleteSet.removeAll(uuids.toSet())
+                    withContext(Dispatchers.Main) {
+                        pendingDeleteSet.removeAll(uuids.toSet())
+                        // A delete that failed changes no data, so nothing else brings its row back.
+                        if (!activity.isDestroyed) onPendingChanged()
+                    }
                 }
             }
         },
