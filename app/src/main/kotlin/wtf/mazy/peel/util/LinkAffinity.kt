@@ -9,6 +9,21 @@ fun belongsToApp(origin: String, url: String, settings: EffectiveSettings): Bool
     return isSameCanonicalHost(base, url) || linkMatch(base, url, settings).belongs
 }
 
+/**
+ * Whether [url] may be sent the web app's stored password unasked: its own host, one below it, or
+ * a same-app address. Not a neighbour such as another `*.duckdns.org`, which can be anyone's, nor
+ * plain HTTP when the web app uses HTTPS.
+ */
+fun receivesCredentials(origin: String, url: String, settings: EffectiveSettings): Boolean {
+    val base = settings.upgradeUrl(origin)
+    val own = WebOrigin.of(base) ?: return false
+    val target = WebOrigin.of(url) ?: return false
+    if (own.scheme == "https" && target.scheme != "https") return false
+    return own.canonicalHost == target.canonicalHost ||
+            target.host.endsWith(".${own.host}") ||
+            SameAppDomainMatcher.matches(url, settings.sameAppDomains)
+}
+
 fun linkMatch(appAddress: String, url: String, settings: EffectiveSettings): LinkMatch =
     linkMatch(appAddress, url) { SameAppDomainMatcher.matching(it, settings.sameAppDomains) }
 
