@@ -1,5 +1,6 @@
 package wtf.mazy.peel.browser
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -43,6 +44,7 @@ class PageBridge(
                     val previous = port
                     if (previous != null && previous !== newPort) {
                         runCatching { previous.disconnect() }
+                        failPending()
                     }
                     port = newPort
                     newPort.setDelegate(object : WebExtension.PortDelegate {
@@ -54,11 +56,9 @@ class PageBridge(
                         }
 
                         override fun onDisconnect(port: WebExtension.Port) {
-                            if (this@PageBridge.port === port) {
-                                this@PageBridge.port = null
-                            }
-                            pending.values.forEach { it.complete(disconnectedResponse()) }
-                            pending.clear()
+                            if (this@PageBridge.port !== port) return
+                            this@PageBridge.port = null
+                            failPending()
                         }
                     })
                 }
@@ -70,8 +70,7 @@ class PageBridge(
     fun detach(closingSession: Boolean) {
         if (!closingSession) port?.let { runCatching { it.disconnect() } }
         port = null
-        pending.values.forEach { it.cancel() }
-        pending.clear()
+        takePending().forEach { it.cancel() }
         runCatching {
             session.webExtensionController.setMessageDelegate(
                 ext,
@@ -90,17 +89,16 @@ class PageBridge(
             .put("cmd", "fetch-binary")
             .put("url", url)
             .put("requestId", requestId)
-        try {
+        val response = try {
             activePort.postMessage(command)
+            withTimeoutOrNull(BINARY_TIMEOUT_MS.milliseconds) { deferred.await() }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
+            null
+        } finally {
             pending.remove(requestId)
-            return null
-        }
-        val response = withTimeoutOrNull(BINARY_TIMEOUT_MS.milliseconds) { deferred.await() }
-            ?: run {
-                pending.remove(requestId)
-                return null
-            }
+        } ?: return null
         if (!response.optBoolean("ok", false)) return null
         val base64 = response.optString("base64", "").takeIf { it.isNotEmpty() } ?: return null
         val bytes = try {
@@ -111,6 +109,14 @@ class PageBridge(
         val contentType = response.optString("contentType", "").takeIf { it.isNotBlank() }
         val disposition = response.optString("disposition", "").takeIf { it.isNotBlank() }
         return BinaryResult(bytes, contentType, disposition)
+    }
+
+    // Emptied first: a waiter resumes at once and removes its own entry.
+    private fun takePending(): List<CompletableDeferred<JSONObject>> =
+        pending.values.toList().also { pending.clear() }
+
+    private fun failPending() {
+        takePending().forEach { it.complete(disconnectedResponse()) }
     }
 
     private fun disconnectedResponse(): JSONObject =

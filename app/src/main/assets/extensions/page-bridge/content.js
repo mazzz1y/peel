@@ -5,28 +5,32 @@
   const MAX_MANIFEST_TEXT = 1024 * 1024;
   const MAX_ICON_BYTES = 1024 * 1024;
   const MAX_BINARY_BYTES = 10 * 1024 * 1024;
-  const FETCH_TIMEOUT_MS = 5000;
+  const MAX_ICON_DIM = 1024;
+  // Below the 5 s the app waits, so one stalled icon does not cost the others.
+  const FETCH_TIMEOUT_MS = 4000;
   const BINARY_FETCH_TIMEOUT_MS = 30000;
   function isValidUrl(url) {
     if (typeof url !== "string" || url.length === 0 || url.length > MAX_URL_LEN) return false;
     return url.startsWith("https://") || url.startsWith("http://");
   }
 
-  function fetchWithTimeout(url, options, timeoutMs) {
+  // The timeout covers reading the body too, which `read` has to finish.
+  function fetchWithTimeout(url, options, timeoutMs, read) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+    return fetch(url, { ...options, signal: controller.signal })
+      .then(read)
+      .finally(() => clearTimeout(timer));
   }
 
   const SVG_RENDER_SIZE = 512;
   function fetchIcon(url) {
-    return fetchWithTimeout(url, { credentials: "same-origin" }, FETCH_TIMEOUT_MS)
-      .then(r => {
-        if (!r.ok) return Promise.reject();
-        const type = (r.headers.get("content-type") || "").toLowerCase();
-        if (type && !type.startsWith("image/")) return Promise.reject();
-        return r.blob().then(blob => ({ blob, type }));
-      })
+    return fetchWithTimeout(url, { credentials: "same-origin" }, FETCH_TIMEOUT_MS, r => {
+      if (!r.ok) return Promise.reject();
+      const type = (r.headers.get("content-type") || "").toLowerCase();
+      if (type && !type.startsWith("image/")) return Promise.reject();
+      return r.blob().then(blob => ({ blob, type }));
+    })
       .then(({ blob, type }) => {
         if (blob.size > MAX_ICON_BYTES) return Promise.reject();
         return { blob, type };
@@ -49,6 +53,9 @@
               else { h = SVG_RENDER_SIZE; w = Math.round(SVG_RENDER_SIZE * aspect); }
             } else if (!w || !h) {
               w = SVG_RENDER_SIZE; h = SVG_RENDER_SIZE;
+            } else if (w > MAX_ICON_DIM || h > MAX_ICON_DIM) {
+              done("");
+              return;
             }
             const c = document.createElement("canvas");
             c.width = w;
@@ -76,22 +83,22 @@
     return btoa(binary);
   }
 
-  function fetchBinaryWithCredentials(url, credentials) {
-    return fetchWithTimeout(url, { credentials }, BINARY_FETCH_TIMEOUT_MS)
-      .then(r => {
-        if (!r.ok) return Promise.reject(new Error("HTTP " + r.status));
-        const contentType = r.headers.get("content-type") || "";
-        const disposition = r.headers.get("content-disposition") || "";
-        return r.arrayBuffer().then(buf => ({ buf, contentType, disposition }));
-      });
+  function fetchBinaryWithCredentials(url, credentials, deadline) {
+    return fetchWithTimeout(url, { credentials }, Math.max(0, deadline - Date.now()), r => {
+      if (!r.ok) return Promise.reject(new Error("HTTP " + r.status));
+      const contentType = r.headers.get("content-type") || "";
+      const disposition = r.headers.get("content-disposition") || "";
+      return r.arrayBuffer().then(buf => ({ buf, contentType, disposition }));
+    });
   }
 
   function fetchBinary(url) {
     if (!isValidUrl(url)) {
       return Promise.resolve({ ok: false, error: "invalid-url" });
     }
-    return fetchBinaryWithCredentials(url, "include")
-      .catch(() => fetchBinaryWithCredentials(url, "same-origin"))
+    const deadline = Date.now() + BINARY_FETCH_TIMEOUT_MS;
+    return fetchBinaryWithCredentials(url, "include", deadline)
+      .catch(() => fetchBinaryWithCredentials(url, "same-origin", deadline))
       .then(({ buf, contentType, disposition }) => {
         if (buf.byteLength > MAX_BINARY_BYTES) {
           return { ok: false, error: "too-large" };
@@ -109,6 +116,7 @@
   function scrapePage() {
     const iconUrls = [...document.querySelectorAll('link[rel*="icon"]')]
       .filter(l => l.href)
+      .slice(0, MAX_URLS)
       .map(l => ({
         href: l.href,
         sizes: l.getAttribute("sizes") || "",
@@ -132,8 +140,7 @@
         port.postMessage({ mode: "manifest", requestId, text: "" });
         return;
       }
-      fetchWithTimeout(msg.url, { credentials: "same-origin" }, FETCH_TIMEOUT_MS)
-        .then(r => r.ok ? r.text() : "")
+      fetchWithTimeout(msg.url, { credentials: "same-origin" }, FETCH_TIMEOUT_MS, r => r.ok ? r.text() : "")
         .then(text => port.postMessage({ mode: "manifest", requestId, text: text.slice(0, MAX_MANIFEST_TEXT) }))
         .catch(() => port.postMessage({ mode: "manifest", requestId, text: "" }));
     } else if (msg.cmd === "fetch-icons") {

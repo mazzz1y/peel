@@ -9,6 +9,7 @@ import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +124,7 @@ class HeadlessFetcher(
 
         if (!prepareEngine(appContext, contextId)) return FetchResult.EMPTY
 
-        val ext = GeckoRuntimeProvider.ensurePageBridgeExtension(appContext)
+        val ext = GeckoRuntimeProvider.ensurePageBridgeExtension(appContext) ?: return FetchResult.EMPTY
 
         val session = SandboxSession(
             GeckoSessionSettings.Builder()
@@ -144,35 +145,33 @@ class HeadlessFetcher(
         )
         geckoSession = session
 
-        if (ext != null) {
-            session.webExtensionController.setMessageDelegate(
-                ext,
-                object : WebExtension.MessageDelegate {
-                    override fun onConnect(port: WebExtension.Port) {
-                        this@HeadlessFetcher.port = port
-                        portReady?.complete(Unit)
-                        port.setDelegate(object : WebExtension.PortDelegate {
-                            override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                                if (message !is JSONObject) return
-                                val current = pending ?: return
-                                val requestId = message.optInt("requestId", -1)
-                                if (requestId != current.requestId) return
-                                if (!isValidResponse(message)) return
-                                current.deferred.complete(message)
-                            }
+        session.webExtensionController.setMessageDelegate(
+            ext,
+            object : WebExtension.MessageDelegate {
+                override fun onConnect(port: WebExtension.Port) {
+                    this@HeadlessFetcher.port = port
+                    portReady?.complete(Unit)
+                    port.setDelegate(object : WebExtension.PortDelegate {
+                        override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                            if (message !is JSONObject) return
+                            val current = pending ?: return
+                            val requestId = message.optInt("requestId", -1)
+                            if (requestId != current.requestId) return
+                            if (!isValidResponse(message)) return
+                            current.deferred.complete(message)
+                        }
 
-                            override fun onDisconnect(port: WebExtension.Port) {
-                                if (this@HeadlessFetcher.port === port) {
-                                    this@HeadlessFetcher.port = null
-                                    pending?.deferred?.complete(JSONObject().put("mode", "error"))
-                                }
+                        override fun onDisconnect(port: WebExtension.Port) {
+                            if (this@HeadlessFetcher.port === port) {
+                                this@HeadlessFetcher.port = null
+                                pending?.deferred?.complete(JSONObject().put("mode", "error"))
                             }
-                        })
-                    }
-                },
-                GeckoRuntimeProvider.PAGE_BRIDGE_APP,
-            )
-        }
+                        }
+                    })
+                }
+            },
+            GeckoRuntimeProvider.PAGE_BRIDGE_APP,
+        )
 
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLocationChange(
@@ -349,6 +348,8 @@ class HeadlessFetcher(
     private suspend fun registerSessionWithUserExtensions(session: GeckoSession) {
         val extensions = try {
             GeckoRuntimeProvider.listUserExtensions(appContext)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }
@@ -477,19 +478,16 @@ class HeadlessFetcher(
         pending = null
         portReady?.cancel()
         portReady = null
-        if (session != null || view != null) {
-            try {
-                session?.let {
-                    GeckoRuntimeProvider.getRuntime(appContext)
-                        .webExtensionController.setTabActive(it, false)
-                }
-                session?.setActive(false)
-                view?.releaseSession()
-                session?.close()
-                (view?.parent as? ViewGroup)?.removeView(view)
-            } catch (_: Exception) {
+        // Each on its own: one failing must not leave the session open or the view attached.
+        session?.let {
+            runCatching {
+                GeckoRuntimeProvider.getRuntime(appContext).webExtensionController.setTabActive(it, false)
             }
+            runCatching { it.setActive(false) }
         }
+        runCatching { view?.releaseSession() }
+        runCatching { session?.close() }
+        runCatching { (view?.parent as? ViewGroup)?.removeView(view) }
     }
 
     private fun postProgress(text: String) {
