@@ -147,6 +147,7 @@ tasks.register('syncPlayMetadata') {
     def versionCode = android.defaultConfig.versionCode
 
     inputs.dir(metadataRoot)
+    inputs.property("versionCode", versionCode)
     outputs.dir(playDir)
 
     doLast {
