@@ -13,7 +13,6 @@ import wtf.mazy.peel.ui.entitylist.EntityListAdapter
 import wtf.mazy.peel.ui.entitylist.EntityListViewHolder
 import wtf.mazy.peel.ui.entitylist.EntityRow
 import wtf.mazy.peel.ui.entitylist.EntityRowListener
-import wtf.mazy.peel.ui.entitylist.binders.WebExtensionBinder
 
 class ExtensionAdapter(
     context: Context,

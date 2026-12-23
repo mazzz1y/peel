@@ -1,4 +1,4 @@
-package wtf.mazy.peel.browser
+package wtf.mazy.peel.gecko
 
 import android.app.Activity
 import kotlinx.coroutines.CompletableDeferred

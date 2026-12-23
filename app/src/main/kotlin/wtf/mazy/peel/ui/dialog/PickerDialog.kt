@@ -1,4 +1,4 @@
-package wtf.mazy.peel.ui
+package wtf.mazy.peel.ui.dialog
 
 import android.widget.ImageView
 import android.widget.TextView
@@ -9,8 +9,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import wtf.mazy.peel.R
 import wtf.mazy.peel.model.WebApp
+import wtf.mazy.peel.ui.PickerRecyclerAdapter
 import wtf.mazy.peel.ui.common.showIcon
-import wtf.mazy.peel.ui.dialog.dismissOnDestroyOf
+import wtf.mazy.peel.util.dismissOnDestroyOf
 
 object PickerDialog {
     fun <T> show(

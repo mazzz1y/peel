@@ -15,7 +15,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import wtf.mazy.peel.R
 import wtf.mazy.peel.model.UrlRule
-import wtf.mazy.peel.ui.dialog.dismissOnDestroyOf
+import wtf.mazy.peel.util.dismissOnDestroyOf
 
 object UrlRuleDialog {
 

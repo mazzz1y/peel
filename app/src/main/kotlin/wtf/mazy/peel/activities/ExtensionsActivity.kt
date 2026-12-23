@@ -17,9 +17,8 @@ import org.mozilla.geckoview.WebExtension
 import wtf.mazy.peel.R
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider
 import wtf.mazy.peel.model.DataManager
-import wtf.mazy.peel.ui.PickerDialog
 import wtf.mazy.peel.ui.common.LoadingDialogController
-import wtf.mazy.peel.ui.dialog.dismissOnDestroyOf
+import wtf.mazy.peel.ui.dialog.PickerDialog
 import wtf.mazy.peel.ui.entitylist.EntityListActivity
 import wtf.mazy.peel.ui.entitylist.EntityListAdapter
 import wtf.mazy.peel.ui.extensions.AmoExtensionsRepository
@@ -29,6 +28,7 @@ import wtf.mazy.peel.ui.extensions.ExtensionIconCache
 import wtf.mazy.peel.ui.extensions.ExtensionPageLaunch
 import wtf.mazy.peel.util.AppPrefs
 import wtf.mazy.peel.util.Const
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.toast
 import wtf.mazy.peel.util.withBoldSpan
 import wtf.mazy.peel.work.ExtensionUpdateScheduler

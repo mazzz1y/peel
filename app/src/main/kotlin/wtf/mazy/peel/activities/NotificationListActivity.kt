@@ -22,8 +22,7 @@ import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.model.IconOwner
 import wtf.mazy.peel.model.db.PushSubscriptionEntity
 import wtf.mazy.peel.push.PushBridge
-import wtf.mazy.peel.ui.PickerDialog
-import wtf.mazy.peel.ui.dialog.dismissOnDestroyOf
+import wtf.mazy.peel.ui.dialog.PickerDialog
 import wtf.mazy.peel.ui.entitylist.EntityListActivity
 import wtf.mazy.peel.ui.entitylist.EntityListAdapter
 import wtf.mazy.peel.ui.entitylist.EntityRowListener
@@ -31,6 +30,7 @@ import wtf.mazy.peel.ui.push.PushSubscriptionItem
 import wtf.mazy.peel.ui.push.PushSubscriptionListAdapter
 import wtf.mazy.peel.util.AppPrefs
 import wtf.mazy.peel.util.LetterIconGenerator
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.toast
 
 class NotificationListActivity : EntityListActivity<PushSubscriptionItem>() {

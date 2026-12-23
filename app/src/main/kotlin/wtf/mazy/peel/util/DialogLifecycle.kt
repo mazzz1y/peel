@@ -1,4 +1,4 @@
-package wtf.mazy.peel.ui.dialog
+package wtf.mazy.peel.util
 
 import android.app.Activity
 import android.app.Dialog

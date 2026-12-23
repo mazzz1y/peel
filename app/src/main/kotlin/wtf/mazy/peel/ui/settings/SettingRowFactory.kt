@@ -22,8 +22,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.TranslationsController
 import wtf.mazy.peel.R
-import wtf.mazy.peel.browser.TranslationLanguages
-import wtf.mazy.peel.browser.label
+import wtf.mazy.peel.gecko.TranslationLanguages
+import wtf.mazy.peel.gecko.label
 import wtf.mazy.peel.model.SettingDefinition
 import wtf.mazy.peel.model.UrlRule
 import wtf.mazy.peel.model.WebAppSettings

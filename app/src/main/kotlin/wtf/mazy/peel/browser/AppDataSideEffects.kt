@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import wtf.mazy.peel.gecko.SandboxManager
+import wtf.mazy.peel.gecko.SessionHostRegistry
 import wtf.mazy.peel.model.DataSideEffects
 import wtf.mazy.peel.model.IconOwner
 import wtf.mazy.peel.shortcut.ConversationShortcuts

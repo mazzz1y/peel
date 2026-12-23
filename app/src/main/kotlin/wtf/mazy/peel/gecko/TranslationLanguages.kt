@@ -1,4 +1,4 @@
-package wtf.mazy.peel.browser
+package wtf.mazy.peel.gecko
 
 import android.content.Context
 import kotlinx.coroutines.CancellationException
@@ -7,7 +7,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.mozilla.geckoview.TranslationsController
 import org.mozilla.geckoview.TranslationsController.RuntimeTranslation
-import wtf.mazy.peel.gecko.GeckoRuntimeProvider
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider.awaitNullable
 import wtf.mazy.peel.util.App
 import java.util.Locale

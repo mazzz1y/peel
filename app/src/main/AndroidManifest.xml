@@ -74,7 +74,7 @@
     </queries>
 
     <application
-        android:name="wtf.mazy.peel.util.App"
+        android:name="wtf.mazy.peel.app.PeelApplication"
         android:allowBackup="true"
         android:banner="@mipmap/ic_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"

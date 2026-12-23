@@ -8,25 +8,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
-import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.slider.Slider
 import wtf.mazy.peel.R
 import wtf.mazy.peel.model.IconOwner
 import wtf.mazy.peel.model.WebApp
 import wtf.mazy.peel.model.WebAppGroup
-import wtf.mazy.peel.ui.dialog.InitialSelection
-import wtf.mazy.peel.ui.dialog.InputDialogConfig
-import wtf.mazy.peel.ui.dialog.showInputDialogRaw
 import wtf.mazy.peel.util.ActivityRoutes
 import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.Const
@@ -37,22 +28,8 @@ import kotlin.math.min
 
 object Shortcuts {
     private const val ADAPTIVE_ICON_SIZE = 108
-    private const val LOGO_SIZE = 48
+    const val LOGO_SIZE = 48
     private const val ADAPTIVE_SAFE_ZONE = 72
-
-    fun createShortcut(owner: IconOwner, activity: Activity) {
-        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(activity)) return
-        showCreateDialog(owner, activity) { name, logoSizeDp, fillBackground, adaptiveIcon ->
-            pinShortcut(
-                owner,
-                activity,
-                resolveTitle(name, owner),
-                logoSizeDp,
-                fillBackground,
-                adaptiveIcon,
-            )
-        }
-    }
 
     fun updatePinnedShortcut(owner: IconOwner, context: Context) {
         val scManager = context.getSystemService(ShortcutManager::class.java)
@@ -71,133 +48,24 @@ object Shortcuts {
         ShortcutManagerCompat.updateShortcuts(context, listOf(updated))
     }
 
-    private fun showCreateDialog(
-        owner: IconOwner,
-        activity: Activity,
-        onConfirm: (
-            name: String,
-            logoSizeDp: Int,
-            fillBackground: Boolean,
-            adaptiveIcon: Boolean,
-        ) -> Unit,
-    ) {
-        val hasCustomIcon = owner.loadIcon() != null
-        val saved = ShortcutIconPrefs(activity, owner.uuid).load()
-        var preview: ImageView? = null
-        var slider: Slider? = null
-        var fillSwitch: MaterialSwitch?
-        var fillRow: View? = null
-        var circleOutline: View? = null
-        var lastPreviewBitmap: Bitmap? = null
-        var fillBackground = saved?.fillBackground ?: false
-        var adaptiveIcon = saved?.adaptiveIcon ?: false
-        val initialLogoSize = saved?.logoSizeDp ?: LOGO_SIZE
-
-        fun renderPreview(logoSizeDp: Int) {
-            val raw = owner.loadIcon()
-            val display = if (adaptiveIcon || raw == null) {
-                val full = buildAdaptiveBitmap(owner, logoSizeDp, fillBackground)
-                val cropped = cropToSafeZone(full)
-                if (full !== cropped) full.recycle()
-                cropped
-            } else {
-                raw
-            }
-            preview?.setImageBitmap(display)
-            lastPreviewBitmap?.takeIf { it !== display && !it.isRecycled }?.recycle()
-            lastPreviewBitmap = display
-        }
-
-        fun currentLogoSize(): Int =
-            if (hasCustomIcon) slider?.value?.toInt() ?: LOGO_SIZE else LOGO_SIZE
-
-        fun applyAdaptiveVisibility() {
-            val showCustomization = adaptiveIcon && hasCustomIcon
-            slider?.visibility = if (showCustomization) View.VISIBLE else View.GONE
-            fillRow?.visibility = if (showCustomization) View.VISIBLE else View.GONE
-            circleOutline?.visibility = if (adaptiveIcon) View.VISIBLE else View.GONE
-        }
-
-        activity.showInputDialogRaw(
-            InputDialogConfig(
-                titleRes = R.string.create_shortcut,
-                hintRes = R.string.name,
-                prefill = owner.title,
-                positiveRes = R.string.create,
-                initialSelection = InitialSelection.CURSOR_AT_END,
-                extraContent = { container ->
-                    val extras = LayoutInflater.from(container.context)
-                        .inflate(R.layout.dialog_shortcut_extras, container, false)
-                            as ViewGroup
-                    preview = extras.findViewById(R.id.preview)
-                    slider = extras.findViewById(R.id.slider)
-                    fillSwitch = extras.findViewById(R.id.switchFillBackground)
-                    fillRow = extras.findViewById(R.id.fillBackgroundRow)
-                    circleOutline = extras.findViewById(R.id.previewCircleOutline)
-                    val adaptiveSwitch =
-                        extras.findViewById<MaterialSwitch>(R.id.switchAdaptiveIcon)
-                    val adaptiveRow = extras.findViewById<View>(R.id.adaptiveIconRow)
-                    val previewContainer =
-                        extras.findViewById<View>(R.id.previewContainer)
-
-                    if (hasCustomIcon) {
-                        slider?.let {
-                            val clamped = initialLogoSize.toFloat()
-                                .coerceIn(it.valueFrom, it.valueTo)
-                            it.value = clamped
-                            it.addOnChangeListener { _, value, _ ->
-                                renderPreview(value.toInt())
-                            }
-                        }
-                        fillSwitch?.isChecked = fillBackground
-                        fillSwitch?.setOnCheckedChangeListener { _, isChecked ->
-                            fillBackground = isChecked
-                            renderPreview(currentLogoSize())
-                        }
-                        adaptiveSwitch.isChecked = adaptiveIcon
-                        adaptiveSwitch.setOnCheckedChangeListener { _, isChecked ->
-                            adaptiveIcon = isChecked
-                            if (isChecked) {
-                                fillBackground = false
-                                fillSwitch?.isChecked = false
-                                slider?.let {
-                                    it.value = LOGO_SIZE.toFloat()
-                                        .coerceIn(it.valueFrom, it.valueTo)
-                                }
-                            }
-                            applyAdaptiveVisibility()
-                            renderPreview(currentLogoSize())
-                        }
-                        applyAdaptiveVisibility()
-                    } else {
-                        slider?.visibility = View.GONE
-                        fillRow?.visibility = View.GONE
-                        adaptiveRow.visibility = View.GONE
-                    }
-                    renderPreview(currentLogoSize())
-                    extras.removeView(previewContainer)
-                    container.addView(previewContainer, 0)
-                    container.addView(extras)
-                },
-            ),
-        ) { nameInput, _ ->
-            onConfirm(
-                nameInput.text.toString().trim(),
-                currentLogoSize(),
-                fillBackground,
-                adaptiveIcon,
-            )
-        }
+    /** The adaptive icon as the launcher will crop it. */
+    fun previewAdaptive(owner: IconOwner, logoSizeDp: Int, fillBackground: Boolean): Bitmap {
+        val full = buildAdaptiveBitmap(owner, logoSizeDp, fillBackground)
+        val cropped = cropToSafeZone(full)
+        if (full !== cropped) full.recycle()
+        return cropped
     }
 
-    private fun pinShortcut(
+    /** An empty [name] uses the owner's title. */
+    fun pin(
         owner: IconOwner,
         activity: Activity,
-        title: String,
-        logoSizeDp: Int = LOGO_SIZE,
-        fillBackground: Boolean = false,
-        adaptiveIcon: Boolean = false,
+        name: String,
+        logoSizeDp: Int,
+        fillBackground: Boolean,
+        adaptiveIcon: Boolean,
     ) {
+        val title = resolveTitle(name, owner)
         val prefs = ShortcutIconPrefs(activity, owner.uuid)
         val savedPrefs = prefs.load()
         val sizeToSave = if (adaptiveIcon) logoSizeDp else (savedPrefs?.logoSizeDp ?: LOGO_SIZE)

@@ -28,8 +28,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import wtf.mazy.peel.R
-import wtf.mazy.peel.browser.SessionHostRegistry
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider
+import wtf.mazy.peel.gecko.SessionHostRegistry
 import wtf.mazy.peel.model.BackupManager
 import wtf.mazy.peel.model.DataLoad
 import wtf.mazy.peel.model.DataManager

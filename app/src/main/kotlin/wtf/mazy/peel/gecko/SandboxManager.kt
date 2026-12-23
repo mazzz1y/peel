@@ -8,10 +8,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.StorageController
-import wtf.mazy.peel.browser.SessionHostRegistry
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider.awaitVoid
 import wtf.mazy.peel.model.DataManager
-import wtf.mazy.peel.push.PushBridge
 import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.AppPrefs
 
@@ -24,14 +22,14 @@ object SandboxManager {
     }
 
     suspend fun clearSandboxData(context: Context, contextId: String): Boolean {
-        PushBridge.onContextCleared(context, contextId)
+        GeckoRuntimeProvider.hooks.onSandboxCleared(context, contextId)
         AppPrefs.addPendingSandboxClear(context, contextId)
         SessionHostRegistry.closeSessionsFor(contextId)
         return wipe(context.applicationContext, contextId)
     }
 
     fun enqueueSandboxClear(context: Context, contextId: String, scope: CoroutineScope) {
-        PushBridge.onContextCleared(context, contextId)
+        GeckoRuntimeProvider.hooks.onSandboxCleared(context, contextId)
         AppPrefs.addPendingSandboxClear(context, contextId)
         scope.launch {
             SessionHostRegistry.closeSessionsFor(contextId)
@@ -40,7 +38,7 @@ object SandboxManager {
     }
 
     suspend fun clearAllSandboxData(context: Context) {
-        PushBridge.onAllContextsCleared(context)
+        GeckoRuntimeProvider.hooks.onAllSandboxesCleared(context)
         AppPrefs.markSandboxClearAllPending(context)
         wipe(context.applicationContext, contextId = null)
     }
@@ -77,7 +75,7 @@ object SandboxManager {
         DataManager.effectiveSandbox(contextId)?.ephemeralContextId == contextId
 
     private fun clearIdle(context: Context, contextId: String) {
-        PushBridge.onContextCleared(context, contextId)
+        GeckoRuntimeProvider.hooks.onSandboxCleared(context, contextId)
         AppPrefs.addPendingSandboxClear(context, contextId)
         App.appScope.launch(Dispatchers.Main.immediate) { wipe(context, contextId) }
     }

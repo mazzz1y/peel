@@ -6,16 +6,15 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
-import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.TranslationsController
 import org.mozilla.geckoview.TranslationsController.RuntimeTranslation
 import wtf.mazy.peel.R
-import wtf.mazy.peel.browser.PeelTranslationDelegate
-import wtf.mazy.peel.browser.TranslationLanguages
-import wtf.mazy.peel.browser.label
-import wtf.mazy.peel.browser.langBase
-import wtf.mazy.peel.browser.langKey
+import wtf.mazy.peel.gecko.TranslationLanguages
+import wtf.mazy.peel.gecko.label
+import wtf.mazy.peel.gecko.langBase
+import wtf.mazy.peel.gecko.langKey
 import wtf.mazy.peel.ui.bindDropdown
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.toast
 
 object TranslateDialog {
@@ -28,9 +27,9 @@ object TranslateDialog {
 
     fun show(
         activity: AppCompatActivity,
-        session: GeckoSession,
-        delegate: PeelTranslationDelegate?,
-        prefill: Prefill = Prefill(),
+        prefill: Prefill,
+        onTranslate: (from: String, to: String) -> Unit,
+        onShowOriginal: () -> Unit,
     ) {
         activity.lifecycleScope.launch {
             if (!TranslationLanguages.isEngineSupported()) {
@@ -43,17 +42,17 @@ object TranslateDialog {
                 return@launch
             }
             val downloaded = TranslationLanguages.downloadedLanguageCodes()
-            showDialog(activity, session, delegate, support, downloaded, prefill)
+            showDialog(activity, support, downloaded, prefill, onTranslate, onShowOriginal)
         }
     }
 
     private fun showDialog(
         activity: AppCompatActivity,
-        session: GeckoSession,
-        delegate: PeelTranslationDelegate?,
         support: RuntimeTranslation.TranslationSupport,
         downloaded: Set<String>,
         prefill: Prefill,
+        onTranslate: (from: String, to: String) -> Unit,
+        onShowOriginal: () -> Unit,
     ) {
         val detectedBase = prefill.fromCode?.langBase().orEmpty()
         val fromLanguages = (support.fromLanguages ?: emptyList())
@@ -131,15 +130,13 @@ object TranslateDialog {
                     activity.toast(R.string.translate_error_same_language, long = true)
                     return@setPositiveButton
                 }
-                delegate?.translateToTarget(session, from, to)
+                onTranslate(from, to)
             }
             .setNegativeButton(R.string.cancel, null)
         if (prefill.showOriginal) {
-            builder.setNeutralButton(R.string.translate_show_original) { _, _ ->
-                delegate?.restoreOriginal(session)
-            }
+            builder.setNeutralButton(R.string.translate_show_original) { _, _ -> onShowOriginal() }
         }
-        builder.show()
+        builder.show().dismissOnDestroyOf(activity)
     }
 
     private fun downloadedFirst(downloaded: Set<String>): Comparator<TranslationsController.Language> =

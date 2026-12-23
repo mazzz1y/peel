@@ -17,6 +17,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import wtf.mazy.peel.R
+import wtf.mazy.peel.browser.FetchCandidate
+import wtf.mazy.peel.browser.FetchResult
+import wtf.mazy.peel.browser.HeadlessFetcher
 import wtf.mazy.peel.databinding.WebAppSettingsBinding
 import wtf.mazy.peel.model.ApplyTimingRegistry
 import wtf.mazy.peel.model.DataManager
@@ -27,13 +30,9 @@ import wtf.mazy.peel.model.ProxyChoice
 import wtf.mazy.peel.model.SettingDefinition
 import wtf.mazy.peel.model.WebApp
 import wtf.mazy.peel.model.WebAppSettings
-import wtf.mazy.peel.shortcut.FetchCandidate
-import wtf.mazy.peel.shortcut.FetchResult
-import wtf.mazy.peel.shortcut.HeadlessFetcher
 import wtf.mazy.peel.shortcut.Shortcuts
 import wtf.mazy.peel.ui.AppLock
 import wtf.mazy.peel.ui.IconEditorController
-import wtf.mazy.peel.ui.PickerDialog
 import wtf.mazy.peel.ui.bindDropdown
 import wtf.mazy.peel.ui.common.Draft
 import wtf.mazy.peel.ui.common.GroupPosition
@@ -41,6 +40,7 @@ import wtf.mazy.peel.ui.common.LoadingDialogController
 import wtf.mazy.peel.ui.common.SettingsSurface
 import wtf.mazy.peel.ui.dialog.InputDialogConfig
 import wtf.mazy.peel.ui.dialog.OverridePickerDialog
+import wtf.mazy.peel.ui.dialog.PickerDialog
 import wtf.mazy.peel.ui.dialog.ScopeExtensionsPrompt
 import wtf.mazy.peel.ui.dialog.UrlField
 import wtf.mazy.peel.ui.dialog.showInputDialogRaw

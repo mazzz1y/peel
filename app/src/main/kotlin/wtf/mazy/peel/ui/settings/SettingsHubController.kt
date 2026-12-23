@@ -14,9 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import wtf.mazy.peel.R
-import wtf.mazy.peel.browser.SessionHostRegistry
-import wtf.mazy.peel.browser.TranslationLanguages
 import wtf.mazy.peel.gecko.SandboxManager
+import wtf.mazy.peel.gecko.SessionHostRegistry
+import wtf.mazy.peel.gecko.TranslationLanguages
 import wtf.mazy.peel.model.BackupManager
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.ui.common.LoadingDialogController
@@ -24,8 +24,8 @@ import wtf.mazy.peel.ui.common.ShareSecretsDialog
 import wtf.mazy.peel.ui.common.runWithLoader
 import wtf.mazy.peel.ui.dialog.BackupPasswordDialog
 import wtf.mazy.peel.ui.dialog.ImportFlowController
-import wtf.mazy.peel.ui.dialog.dismissOnDestroyOf
 import wtf.mazy.peel.util.App
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.toast
 
 class SettingsHubController(

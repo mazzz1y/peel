@@ -8,8 +8,8 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.mozilla.geckoview.WebExtension
 import wtf.mazy.peel.R
-import wtf.mazy.peel.ui.PickerDialog
 import wtf.mazy.peel.ui.common.Theming
+import wtf.mazy.peel.ui.dialog.PickerDialog
 
 object ExtensionPickerDialog {
     fun show(activity: AppCompatActivity, sessionActions: ExtensionActionController) {

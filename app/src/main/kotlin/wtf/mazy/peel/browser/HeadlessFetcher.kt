@@ -1,4 +1,4 @@
-package wtf.mazy.peel.shortcut
+package wtf.mazy.peel.browser
 
 import android.app.Activity
 import android.graphics.Bitmap

@@ -3,8 +3,8 @@ package wtf.mazy.peel.activities
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import wtf.mazy.peel.R
-import wtf.mazy.peel.browser.SessionHandoff
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider
+import wtf.mazy.peel.gecko.SessionHandoff
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.model.EffectiveSettings
 import wtf.mazy.peel.ui.extensions.ExtensionPageLaunch

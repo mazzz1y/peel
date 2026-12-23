@@ -37,7 +37,6 @@ import wtf.mazy.peel.ui.common.ListEmptyState
 import wtf.mazy.peel.ui.common.scrollToTopOnChange
 import wtf.mazy.peel.ui.dialog.InputDialogConfig
 import wtf.mazy.peel.ui.dialog.UrlField
-import wtf.mazy.peel.ui.dialog.dismissOnDestroyOf
 import wtf.mazy.peel.ui.dialog.showInputDialogRaw
 import wtf.mazy.peel.ui.entitylist.PendingDeletes
 import wtf.mazy.peel.ui.webapplist.SearchBar
@@ -46,6 +45,7 @@ import wtf.mazy.peel.util.LinkOwner
 import wtf.mazy.peel.util.applyBottomScreenInsets
 import wtf.mazy.peel.util.byAffinity
 import wtf.mazy.peel.util.copyToClipboard
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.isSingleWindowHost
 import wtf.mazy.peel.util.linkMatch
 import wtf.mazy.peel.util.openersOf

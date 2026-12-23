@@ -12,9 +12,9 @@ import wtf.mazy.peel.model.EntityCloner
 import wtf.mazy.peel.model.Protection
 import wtf.mazy.peel.model.WebApp
 import wtf.mazy.peel.model.searched
-import wtf.mazy.peel.shortcut.Shortcuts
 import wtf.mazy.peel.ui.ProtectionGate
 import wtf.mazy.peel.ui.common.ShareSecretsDialog
+import wtf.mazy.peel.ui.dialog.ShortcutDialog
 import wtf.mazy.peel.ui.entitylist.EntityListAdapter
 import wtf.mazy.peel.ui.entitylist.EntityRow
 import wtf.mazy.peel.ui.entitylist.EntityRowListener
@@ -125,7 +125,7 @@ class WebAppListAdapter(
                     }
 
                     R.id.action_add_to_home -> {
-                        Shortcuts.createShortcut(webApp, activity); true
+                        ShortcutDialog.show(webApp, activity); true
                     }
 
                     R.id.action_share -> {

@@ -7,8 +7,8 @@ import kotlinx.serialization.json.Json
 import wtf.mazy.peel.R
 import wtf.mazy.peel.browser.PeelTranslationDelegate
 import wtf.mazy.peel.browser.PopupLaunch
-import wtf.mazy.peel.browser.SessionHandoff
 import wtf.mazy.peel.browser.isBlankDocument
+import wtf.mazy.peel.gecko.SessionHandoff
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.model.EffectiveSettings
 import wtf.mazy.peel.ui.extensions.ExtensionActionController

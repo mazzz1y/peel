@@ -18,6 +18,7 @@ import wtf.mazy.peel.ui.ProtectionGate
 import wtf.mazy.peel.ui.common.LoadingDialogController
 import wtf.mazy.peel.ui.common.runWithLoader
 import wtf.mazy.peel.ui.importmapping.ImportMappingContract
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.toast
 
 class ImportFlowController(

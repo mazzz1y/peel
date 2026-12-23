@@ -61,6 +61,9 @@ import wtf.mazy.peel.gecko.GeckoRuntimeProvider.awaitVoid
 import wtf.mazy.peel.gecko.NestedGeckoView
 import wtf.mazy.peel.gecko.SandboxHold
 import wtf.mazy.peel.gecko.SandboxSession
+import wtf.mazy.peel.gecko.SessionHandoff
+import wtf.mazy.peel.gecko.SessionHostRegistry
+import wtf.mazy.peel.gecko.TranslationLanguages
 import wtf.mazy.peel.gecko.VerticalSwipeRefreshLayout
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.model.EffectiveSettings
@@ -453,7 +456,12 @@ abstract class BaseSessionHost :
             toCode = activePair?.toLanguage ?: configuredTarget,
             showOriginal = activePair != null,
         )
-        TranslateDialog.show(this, session, translationDelegate, prefill)
+        TranslateDialog.show(
+            activity = this,
+            prefill = prefill,
+            onTranslate = { from, to -> translationDelegate?.translateToTarget(session, from, to) },
+            onShowOriginal = { translationDelegate?.restoreOriginal(session) },
+        )
     }
 
     protected fun onTranslateLongPress() {

@@ -1,0 +1,13 @@
+package wtf.mazy.peel.gecko
+
+import android.content.Context
+import org.mozilla.geckoview.GeckoRuntime
+
+/** What the layers above the engine do as it starts and as its sandboxes are cleared. */
+interface GeckoRuntimeHooks {
+    fun onRuntimeCreated(runtime: GeckoRuntime, context: Context)
+
+    fun onSandboxCleared(context: Context, contextId: String)
+
+    fun onAllSandboxesCleared(context: Context)
+}

@@ -10,15 +10,14 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.launch
 import wtf.mazy.peel.R
-import wtf.mazy.peel.browser.SessionHostRegistry
+import wtf.mazy.peel.gecko.SessionHostRegistry
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.model.EntityCloner
 import wtf.mazy.peel.model.Protection
 import wtf.mazy.peel.model.WebAppGroup
-import wtf.mazy.peel.shortcut.Shortcuts
 import wtf.mazy.peel.ui.ProtectionGate
 import wtf.mazy.peel.ui.common.LoadingDialogController
-import wtf.mazy.peel.ui.dialog.dismissOnDestroyOf
+import wtf.mazy.peel.ui.dialog.ShortcutDialog
 import wtf.mazy.peel.ui.dialog.showAddGroupDialog
 import wtf.mazy.peel.ui.entitylist.EntityListActivity
 import wtf.mazy.peel.ui.entitylist.EntityListAdapter
@@ -32,6 +31,7 @@ import wtf.mazy.peel.ui.grouplist.GroupSelectionHandler
 import wtf.mazy.peel.ui.settings.showApplyTimingSnackbar
 import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.Const
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.withBoldSpan
 
 class GroupListActivity : EntityListActivity<WebAppGroup>() {
@@ -156,7 +156,7 @@ class GroupListActivity : EntityListActivity<WebAppGroup>() {
                     }
 
                     R.id.action_create_shortcut -> {
-                        Shortcuts.createShortcut(group, this@GroupListActivity); true
+                        ShortcutDialog.show(group, this@GroupListActivity); true
                     }
 
                     R.id.action_clone -> {

@@ -1,4 +1,4 @@
-package wtf.mazy.peel.browser
+package wtf.mazy.peel.gecko
 
 import org.mozilla.geckoview.GeckoSession
 import java.util.concurrent.atomic.AtomicLong

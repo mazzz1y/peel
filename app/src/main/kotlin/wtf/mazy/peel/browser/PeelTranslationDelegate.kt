@@ -9,6 +9,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.TranslationsController.SessionTranslation
 import wtf.mazy.peel.R
+import wtf.mazy.peel.gecko.TranslationLanguages
+import wtf.mazy.peel.gecko.langBaseEqual
+import wtf.mazy.peel.gecko.langKey
 import wtf.mazy.peel.model.EffectiveSettings
 import wtf.mazy.peel.ui.common.LoadingDialogController
 import java.lang.ref.WeakReference

@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.suspendCancellableCoroutine
 import wtf.mazy.peel.R
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.withBoldSpan
 import kotlin.coroutines.resume
 

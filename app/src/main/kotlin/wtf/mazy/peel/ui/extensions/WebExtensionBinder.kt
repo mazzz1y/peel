@@ -1,11 +1,10 @@
-package wtf.mazy.peel.ui.entitylist.binders
+package wtf.mazy.peel.ui.extensions
 
 import android.content.Context
 import org.mozilla.geckoview.WebExtension
 import wtf.mazy.peel.model.StableIdRegistry
 import wtf.mazy.peel.ui.entitylist.EntityBinder
 import wtf.mazy.peel.ui.entitylist.EntityRowView
-import wtf.mazy.peel.ui.extensions.ExtensionIconCache
 
 class WebExtensionBinder(context: Context) : EntityBinder<WebExtension> {
     private val appContext = context.applicationContext

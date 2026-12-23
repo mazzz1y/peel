@@ -27,14 +27,10 @@ import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
 import wtf.mazy.peel.BuildConfig
 import wtf.mazy.peel.R
-import wtf.mazy.peel.browser.PeelOrientationDelegate
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.model.EffectiveSettings
 import wtf.mazy.peel.model.UrlRule
 import wtf.mazy.peel.model.WebAppSettings
-import wtf.mazy.peel.push.PushBridge
-import wtf.mazy.peel.push.ServiceWorkerBridge
-import wtf.mazy.peel.push.WebNotificationBridge
 import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.webContentDensityOverride
 import java.io.File
@@ -50,6 +46,9 @@ object GeckoRuntimeProvider {
     const val PAGE_BRIDGE_APP = "pageBridge"
 
     private val installMutex = Mutex()
+
+    /** Installed by the application class, as is [extensionUi]. */
+    lateinit var hooks: GeckoRuntimeHooks
 
     /** UI-side hooks installed by the application class; the runtime layer never imports `ui/`. */
     @Volatile
@@ -112,9 +111,7 @@ object GeckoRuntimeProvider {
                 runtime = rt
                 setupPromptDelegate(rt)
                 setupAddonManagerDelegate(rt, context.applicationContext)
-                PushBridge.attach(rt, context.applicationContext)
-                WebNotificationBridge.attach(rt, context.applicationContext)
-                ServiceWorkerBridge.attach(rt, context.applicationContext)
+                hooks.onRuntimeCreated(rt, context.applicationContext)
                 SandboxManager.flushPendingClears(context.applicationContext, rt)
             }
         }
@@ -363,7 +360,6 @@ object GeckoRuntimeProvider {
             ?.let { builder.displayDensityOverride(it) }
         writeGeckoConfig(context, defaults)?.let { builder.configFilePath(it) }
         val rt = GeckoRuntime.create(context, builder.build())
-        rt.orientationController.delegate = PeelOrientationDelegate
         rt.settings.setFingerprintingProtection(defaults.fingerprintingProtection)
         applySensorAllowList(defaults)
         rt.settings.preferredColorScheme = colorScheme
