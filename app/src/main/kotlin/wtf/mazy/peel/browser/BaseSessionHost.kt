@@ -835,7 +835,7 @@ abstract class BaseSessionHost :
         activity = this,
         getRuntime = { GeckoRuntimeProvider.getRuntime(this) },
         scope = lifecycleScope,
-        webAppName = webAppName,
+        webAppName = { webAppName },
         requestPermissions = ::requestOsPermissions,
         getPageBridge = { pageBridge },
         requiresBridgeAuth = {

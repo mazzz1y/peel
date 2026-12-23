@@ -13,12 +13,14 @@ import android.os.Environment
 import android.os.IBinder
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.app.ServiceCompat
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -31,7 +33,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 class DownloadService : Service() {
@@ -43,25 +44,47 @@ class DownloadService : Service() {
         val cancelPending: PendingIntent,
         val contentLength: Long,
     ) {
-        val cancelled = AtomicBoolean(false)
         var job: Job? = null
 
         @Volatile
         var bytesCopied = 0L
+
+        fun progress() =
+            notification.buildProgress(fileName, webAppName, bytesCopied, contentLength, cancelPending)
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val downloads = mutableMapOf<Int, ActiveDownload>()
     private var currentForegroundId: Int? = null
+    private var lastStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         when (intent?.action) {
             ACTION_DOWNLOAD -> handleDownload(intent)
             ACTION_CANCEL -> handleCancel(intent)
         }
         return START_NOT_STICKY
+    }
+
+    // Android 15 limits how long downloads may run a day and crashes a service that stays on.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        currentForegroundId = null
+        downloads.values.forEach {
+            it.job?.cancel()
+            it.notification.dismiss()
+            DownloadNotification(this).showError(it.fileName, it.webAppName)
+        }
+        downloads.clear()
+        stopSelf()
+    }
+
+    // By start id, so a download that is already on its way in keeps the service.
+    private fun stopIfIdle() {
+        if (downloads.isEmpty()) stopSelf(lastStartId)
     }
 
     override fun onDestroy() {
@@ -78,16 +101,29 @@ class DownloadService : Service() {
 
         val notification = DownloadNotification(this)
         val cancelPending = buildCancelPendingIntent(notification.id)
-        startForegroundWith(
-            notification.id,
-            notification.buildProgress(fileName, webAppName, 0, contentLength, cancelPending),
-        )
-
         val body = pendingStreams.remove(requestId)
+        val progress = notification.buildProgress(fileName, webAppName, 0, contentLength, cancelPending)
+        val inFront = currentForegroundId?.let { id -> downloads[id]?.let { id to it } }
+        try {
+            // Android cancels the notification that leaves the front, at some later moment. The
+            // download there stays until it ends, and every start still answers with a foreground call.
+            if (inFront == null) {
+                startForegroundWith(notification.id, progress)
+            } else {
+                startForegroundWith(inFront.first, inFront.second.progress())
+                notification.updateProgress(fileName, webAppName, 0, contentLength, cancelPending)
+            }
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "could not start download", e)
+            runCatching { body?.close() }
+            notification.showError(fileName, webAppName)
+            stopIfIdle()
+            return
+        }
         if (body == null) {
             releaseForeground(notification.id)
             notification.dismiss()
-            if (downloads.isEmpty()) stopSelf()
+            stopIfIdle()
             return
         }
 
@@ -99,40 +135,46 @@ class DownloadService : Service() {
         val onProgress = { bytesCopied: Long ->
             download.bytesCopied = bytesCopied
             val now = SystemClock.elapsedRealtime()
-            if (now - lastNotifyTime >= 1000 && !download.cancelled.get()) {
+            if (now - lastNotifyTime >= 1000) {
                 lastNotifyTime = now
-                notification.updateProgress(
-                    fileName,
-                    webAppName,
-                    bytesCopied,
-                    contentLength,
-                    cancelPending
-                )
+                // On the main thread, where a download ends, so progress never covers its outcome.
+                scope.launch {
+                    if (downloads[notification.id] === download) notification.updateProgress(
+                        fileName, webAppName, bytesCopied, contentLength, cancelPending,
+                    )
+                }
             }
         }
 
-        download.job = scope.launch {
+        // Undispatched, so that even one cancelled right away gets to close its stream.
+        download.job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val uri = withContext(Dispatchers.IO) {
                     saveToDownloads(body, fileName, mimeType, onProgress)
                 }
                 withContext(NonCancellable) {
-                    if (uri != null) {
-                        notification.showSuccess(fileName, webAppName, uri, mimeType)
-                        broadcastComplete(
-                            fileName, uri.toString(), mimeType, notification.id
-                        )
-                    } else {
-                        notification.showError(fileName, webAppName)
-                    }
                     downloads.remove(notification.id)
+                    // Android posts and cancels the notification in front at some later moment, which
+                    // would cover an outcome shown under the same id.
+                    val outcome = if (currentForegroundId == notification.id) {
+                        DownloadNotification(this@DownloadService)
+                    } else {
+                        notification
+                    }
+                    if (uri != null) {
+                        outcome.showSuccess(fileName, webAppName, uri, mimeType)
+                        broadcastComplete(fileName, uri.toString(), mimeType, outcome.id)
+                    } else {
+                        outcome.showError(fileName, webAppName)
+                    }
                     releaseForeground(notification.id)
                 }
             } catch (_: CancellationException) {
                 notification.dismiss()
             } finally {
+                runCatching { body.close() }
                 downloads.remove(notification.id)
-                if (downloads.isEmpty()) stopSelf()
+                stopIfIdle()
             }
         }
     }
@@ -140,12 +182,11 @@ class DownloadService : Service() {
     private fun handleCancel(intent: Intent) {
         val id = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
         downloads.remove(id)?.let {
-            it.cancelled.set(true)
             it.job?.cancel()
         }
         releaseForeground(id)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(id)
-        if (downloads.isEmpty()) stopSelf()
+        stopIfIdle()
     }
 
     private fun startForegroundWith(id: Int, notification: android.app.Notification) {
@@ -162,16 +203,9 @@ class DownloadService : Service() {
         if (currentForegroundId != id) return
         val next = downloads.entries.firstOrNull()
         if (next != null) {
-            val d = next.value
-            startForegroundWith(
-                next.key,
-                d.notification.buildProgress(
-                    d.fileName, d.webAppName,
-                    d.bytesCopied, d.contentLength, d.cancelPending,
-                ),
-            )
+            startForegroundWith(next.key, next.value.progress())
         } else {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             currentForegroundId = null
         }
     }
@@ -223,8 +257,8 @@ class DownloadService : Service() {
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val resolver = contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: return null
+        val uri = runCatching { resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) }
+            .getOrNull() ?: return null
         return try {
             val out = resolver.openOutputStream(uri) ?: run {
                 resolver.delete(uri, null, null)
@@ -236,7 +270,7 @@ class DownloadService : Service() {
             resolver.update(uri, values, null, null)
             uri
         } catch (e: Exception) {
-            resolver.delete(uri, null, null)
+            runCatching { resolver.delete(uri, null, null) }
             if (e is CancellationException) throw e
             null
         }
@@ -247,7 +281,7 @@ class DownloadService : Service() {
         onProgress: (Long) -> Unit,
     ): Uri? {
         val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        val target = uniqueFile(dir, fileName)
+        val target = runCatching { createUniqueFile(dir, fileName) }.getOrNull() ?: return null
         return try {
             target.outputStream().use { out -> input.use { it.copyToCancellable(out, onProgress) } }
             FileProvider.getUriForFile(this, "$packageName.fileprovider", target)
@@ -286,14 +320,15 @@ class DownloadService : Service() {
             ?: "application/octet-stream"
     }
 
-    private fun uniqueFile(dir: File, name: String): File {
+    // Created right here, so two downloads at once cannot settle on the same name.
+    private fun createUniqueFile(dir: File, name: String): File {
+        dir.mkdirs()
         var candidate = File(dir, name)
-        if (!candidate.exists()) return candidate
         val dot = name.lastIndexOf('.')
         val base = if (dot > 0) name.substring(0, dot) else name
         val ext = if (dot > 0) name.substring(dot) else ""
         var i = 1
-        while (candidate.exists()) {
+        while (!candidate.createNewFile()) {
             candidate = File(dir, "$base($i)$ext")
             i++
         }
@@ -301,6 +336,8 @@ class DownloadService : Service() {
     }
 
     companion object {
+        private const val TAG = "DownloadService"
+
         const val ACTION_DOWNLOAD = "wtf.mazy.peel.DOWNLOAD"
         const val ACTION_CANCEL = "wtf.mazy.peel.CANCEL_DOWNLOAD"
         const val ACTION_DOWNLOAD_COMPLETE = "wtf.mazy.peel.DOWNLOAD_COMPLETE"
@@ -319,7 +356,7 @@ class DownloadService : Service() {
         fun start(
             context: Context, fileName: String, mimeType: String?,
             contentLength: Long, webAppName: String, body: InputStream,
-        ) {
+        ): Boolean {
             val requestId = nextRequestId.getAndIncrement()
             pendingStreams[requestId] = body
             val intent = Intent(context, DownloadService::class.java).apply {
@@ -330,7 +367,15 @@ class DownloadService : Service() {
                 putExtra(EXTRA_CONTENT_LENGTH, contentLength)
                 putExtra(EXTRA_WEBAPP_NAME, webAppName)
             }
-            context.startForegroundService(intent)
+            return try {
+                context.startForegroundService(intent)
+                true
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "could not start download", e)
+                pendingStreams.remove(requestId)
+                runCatching { body.close() }
+                false
+            }
         }
     }
 }

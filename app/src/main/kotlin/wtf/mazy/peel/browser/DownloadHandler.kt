@@ -15,12 +15,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoWebExecutor
 import org.mozilla.geckoview.WebRequest
 import org.mozilla.geckoview.WebResponse
 import wtf.mazy.peel.R
+import wtf.mazy.peel.util.deleteEntriesOlderThan
 import wtf.mazy.peel.util.downloadFileName
 import wtf.mazy.peel.util.toast
 import wtf.mazy.peel.util.withBoldSpan
@@ -28,12 +28,13 @@ import wtf.mazy.peel.util.withMonoSpan
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
+import java.util.UUID
 
 class DownloadHandler(
     private val activity: AppCompatActivity,
     private val getRuntime: () -> GeckoRuntime,
     private val scope: CoroutineScope,
-    private val webAppName: String,
+    private val webAppName: () -> String,
     private val requestPermissions: (Array<String>, (Boolean) -> Unit) -> Unit,
     private val getPageBridge: () -> PageBridge?,
     private val requiresBridgeAuth: () -> Boolean,
@@ -135,10 +136,10 @@ class DownloadHandler(
         val request = WebRequest.Builder(url)
             .apply { getPageUrl()?.takeIf { it.isNotBlank() }?.let { referrer(it) } }
             .build()
-        executor.fetch(request).then({ response ->
+        executor.fetch(request).accept({ response ->
             val resp = response ?: run {
                 onError?.let { activity.runOnUiThread { it() } }
-                return@then GeckoResult<Void>()
+                return@accept
             }
             activity.runOnUiThread {
                 onResponse(
@@ -151,10 +152,8 @@ class DownloadHandler(
                     )
                 )
             }
-            GeckoResult()
         }, { _ ->
             onError?.let { activity.runOnUiThread { it() } }
-            GeckoResult()
         })
     }
 
@@ -171,7 +170,10 @@ class DownloadHandler(
             }
             withStorageAccess { granted ->
                 if (granted) {
-                    DownloadService.start(activity, fileName, mimeType, contentLength, webAppName, body)
+                    val started = DownloadService.start(
+                        activity, fileName, mimeType, contentLength, webAppName(), body,
+                    )
+                    if (!started) showError()
                 } else {
                     body.close()
                     showError()
@@ -193,7 +195,10 @@ class DownloadHandler(
         scope.launch {
             try {
                 val file = withContext(Dispatchers.IO) {
-                    val shareDir = File(activity.cacheDir, "shared_files").apply { mkdirs() }
+                    val shares = File(activity.cacheDir, "shared_files").apply { mkdirs() }
+                    shares.deleteEntriesOlderThan()
+                    // An app this was shared with keeps access to the path, so it is never reused.
+                    val shareDir = File(shares, UUID.randomUUID().toString()).apply { mkdirs() }
                     val f = File(shareDir, fileName)
                     f.outputStream().use { out -> body.use { it.copyTo(out) } }
                     f
