@@ -7,6 +7,8 @@
 const NATIVE_APP = "certStore";
 
 let port = null;
+// One at a time: each sync decides what to delete from what the previous one installed.
+let queue = Promise.resolve();
 
 function connect() {
   try {
@@ -15,7 +17,10 @@ function connect() {
     setTimeout(connect, 1000);
     return;
   }
-  port.onMessage.addListener(handleNativeMessage);
+  const source = port;
+  source.onMessage.addListener((msg) => {
+    queue = queue.then(() => handleNativeMessage(msg, source)).catch(() => {});
+  });
   port.onDisconnect.addListener(() => {
     port = null;
     setTimeout(connect, 1000);
@@ -27,30 +32,30 @@ function connect() {
   }
 }
 
-async function handleNativeMessage(msg) {
+async function handleNativeMessage(msg, source) {
   if (!msg || typeof msg !== "object") {
     return;
   }
-  if (msg.cmd !== "sync") {
+  // Without a list there is nothing to go by; an empty one means remove everything.
+  if (msg.cmd !== "sync" || !Array.isArray(msg.certs)) {
     return;
   }
 
   const seq = typeof msg.seq === "number" ? msg.seq : -1;
-  const pems = Array.isArray(msg.certs) ? msg.certs : [];
 
   let result = { installed: [], errors: [] };
   let failure = null;
   try {
-    result = await browser.peelCerts.sync(pems);
+    result = await browser.peelCerts.sync(msg.certs);
   } catch (e) {
     failure = String(e);
   }
 
-  if (seq < 0 || !port) {
+  if (seq < 0 || source !== port) {
     return;
   }
   try {
-    port.postMessage({
+    source.postMessage({
       type: "sync-ack",
       seq,
       installed: result.installed || [],

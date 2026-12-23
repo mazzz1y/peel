@@ -71,44 +71,38 @@ function safeHostFromUrl(url) {
   try { return new URL(url).hostname || ""; } catch (_) { return ""; }
 }
 
+function ipv6ToBytes(ip) {
+  // The URL parser rejects malformed addresses and leaves only hex groups with one "::".
+  const canonical = safeHostFromUrl("http://[" + ip.replace(/^\[|\]$/g, "") + "]/");
+  if (!canonical) return null;
+  const parts = canonical.slice(1, -1).split("::");
+  const head = parts[0] ? parts[0].split(":") : [];
+  const tail = parts[1] ? parts[1].split(":") : [];
+  const groups = head.concat(new Array(8 - head.length - tail.length).fill("0"), tail);
+  return groups.flatMap((group) => {
+    const v = parseInt(group, 16);
+    return [v >> 8, v & 0xff];
+  });
+}
+
 function ipToBytes(ip) {
-  if (ip.indexOf(":") !== -1) {
-    const parts = ip.split("::");
-    const head = parts[0] ? parts[0].split(":") : [];
-    const tail = parts.length > 1 && parts[1] ? parts[1].split(":") : [];
-    const fill = 8 - head.length - tail.length;
-    const full = head.concat(new Array(fill).fill("0"), tail);
-    if (full.length !== 8) return null;
-    const bytes = new Array(16);
-    for (let i = 0; i < 8; i++) {
-      const v = parseInt(full[i] || "0", 16);
-      if (isNaN(v) || v < 0 || v > 0xffff) return null;
-      bytes[i * 2] = (v >> 8) & 0xff;
-      bytes[i * 2 + 1] = v & 0xff;
-    }
-    return bytes;
-  }
-  const p = ip.split(".");
-  if (p.length !== 4) return null;
-  const out = [];
-  for (let j = 0; j < 4; j++) {
-    const n = parseInt(p[j], 10);
-    if (isNaN(n) || n < 0 || n > 255) return null;
-    out.push(n);
-  }
-  return out;
+  if (ip.indexOf(":") !== -1) return ipv6ToBytes(ip);
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return null;
+  const bytes = ip.split(".").map(Number);
+  return bytes.every((b) => b <= 255) ? bytes : null;
 }
 
 function cidrMatch(host, cidr) {
   const slash = cidr.indexOf("/");
   if (slash < 0) return false;
-  const net = cidr.substring(0, slash);
-  const bits = parseInt(cidr.substring(slash + 1), 10);
-  if (isNaN(bits)) return false;
+  const prefix = cidr.substring(slash + 1).trim();
+  if (!/^\d{1,3}$/.test(prefix)) return false;
+  const bits = Number(prefix);
   const hostBytes = ipToBytes(host);
-  const netBytes = ipToBytes(net);
+  const netBytes = ipToBytes(cidr.substring(0, slash).trim());
   if (!hostBytes || !netBytes) return false;
   if (hostBytes.length !== netBytes.length) return false;
+  if (bits > hostBytes.length * 8) return false;
   const full = bits >> 3;
   const rem = bits & 7;
   for (let i = 0; i < full; i++) {
@@ -142,7 +136,9 @@ function buildProxyInfo(cfg, url) {
   if (cfg.type === "direct") return DIRECT;
   const host = safeHostFromUrl(url);
   if (host && matchBypass(host, cfg.bypass)) return DIRECT;
-  if (!cfg.host || !cfg.port) return null;
+  // Gecko drops a proxy it finds invalid and connects directly, so such a route is blocked here.
+  if (typeof cfg.host !== "string" || !cfg.host || /\s/.test(cfg.host)) return null;
+  if (!Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) return null;
   const isSocks = cfg.type === "socks" || cfg.type === "socks4" || cfg.type === "socks5";
   const info = {
     type: cfg.type === "socks5" ? "socks" : cfg.type,

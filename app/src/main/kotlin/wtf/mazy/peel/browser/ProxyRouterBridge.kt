@@ -2,6 +2,8 @@ package wtf.mazy.peel.browser
 
 import android.content.Context
 import androidx.annotation.CheckResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.geckoview.WebExtension
@@ -26,8 +28,11 @@ object ProxyRouterBridge : ExtensionSyncBridge<Map<String, Map<String, Any?>>>(
     override fun hasWork(snapshot: Map<String, Map<String, Any?>>): Boolean = snapshot.isNotEmpty()
 
     @CheckResult
-    suspend fun awaitRoutesReady(contextId: String?): Boolean =
-        contextId == null || !hasProxiedRoute(contextId) || (awaitReady() && !failed)
+    suspend fun awaitRoutesReady(contextId: String?): Boolean {
+        // A route changed just now may still be on its way: an earlier table's ack is not this one's.
+        withContext(Dispatchers.Main) { push(force = false) }
+        return contextId == null || !hasProxiedRoute(contextId) || (awaitReady() && !failed)
+    }
 
     private fun hasProxiedRoute(contextId: String): Boolean {
         val cfg = buildSnapshot()[CONTAINER_PREFIX + contextId] ?: return false
@@ -58,16 +63,14 @@ object ProxyRouterBridge : ExtensionSyncBridge<Map<String, Map<String, Any?>>>(
             }
     }
 
-    private fun proxyToMap(proxy: Proxy): Map<String, Any?> {
-        val m = LinkedHashMap<String, Any?>()
-        m["type"] = typeString(proxy.type)
-        m["host"] = proxy.host
-        m["port"] = proxy.port
-        proxy.username?.takeIf { it.isNotEmpty() }?.let { m["username"] = it }
-        proxy.password?.takeIf { it.isNotEmpty() }?.let { m["password"] = it }
-        m["remoteDns"] = proxy.remoteDns
-        if (proxy.bypassList.isNotEmpty()) m["bypass"] = proxy.bypassList.toList()
-        return m
+    private fun proxyToMap(proxy: Proxy): Map<String, Any?> = buildMap {
+        put("type", typeString(proxy.type))
+        put("host", proxy.host)
+        put("port", proxy.port)
+        proxy.username?.takeIf { it.isNotEmpty() }?.let { put("username", it) }
+        proxy.password?.takeIf { it.isNotEmpty() }?.let { put("password", it) }
+        put("remoteDns", proxy.remoteDns)
+        if (proxy.bypassList.isNotEmpty()) put("bypass", proxy.bypassList.toList())
     }
 
     private fun configToJson(cfg: Map<String, Any?>): JSONObject {

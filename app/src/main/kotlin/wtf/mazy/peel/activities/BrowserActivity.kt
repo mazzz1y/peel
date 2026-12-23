@@ -37,6 +37,7 @@ import wtf.mazy.peel.browser.PeelPromptDelegate
 import wtf.mazy.peel.browser.PeelTranslationDelegate
 import wtf.mazy.peel.browser.StartLoad
 import wtf.mazy.peel.browser.StartupAuthReturnTracker
+import wtf.mazy.peel.browser.prepareEngine
 import wtf.mazy.peel.gecko.ContentPermissionStore
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider
 import wtf.mazy.peel.gecko.SessionHostRegistry
@@ -624,17 +625,12 @@ class BrowserActivity : BaseSessionHost() {
         restore: GeckoSession.SessionState? = null,
     ) {
         sessionSetupJob = lifecycleScope.launch {
-            wtf.mazy.peel.browser.ProxyRouterBridge.ensure(applicationContext)
-            if (DataManager.isTransientWebApp(webAppUuid!!))
-                wtf.mazy.peel.browser.ProxyRouterBridge.push(force = true)
-            if (!wtf.mazy.peel.browser.ProxyRouterBridge.awaitRoutesReady(sessionContextId)) {
+            if (!prepareEngine(applicationContext, sessionContextId)) {
                 showConnectionError(getString(R.string.proxy_not_ready), url) {
                     launchSessionExtensionsAndLoad(settings, url, restore)
                 }
                 return@launch
             }
-            wtf.mazy.peel.browser.CertStoreBridge.ensure(applicationContext)
-            wtf.mazy.peel.browser.CertStoreBridge.awaitCertsReady()
             geckoSession?.let { attachPageBridge(it) }
             val offered = startLoad.issue()
             when {

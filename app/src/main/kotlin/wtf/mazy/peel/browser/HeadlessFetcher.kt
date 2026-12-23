@@ -121,12 +121,7 @@ class HeadlessFetcher(
     private suspend fun doFetch(loadUrl: String): FetchResult {
         var capturedUrl: String? = null
 
-        wtf.mazy.peel.browser.ProxyRouterBridge.ensure(appContext)
-        if (!wtf.mazy.peel.browser.ProxyRouterBridge.awaitRoutesReady(contextId)) {
-            return FetchResult.EMPTY
-        }
-        wtf.mazy.peel.browser.CertStoreBridge.ensure(appContext)
-        wtf.mazy.peel.browser.CertStoreBridge.awaitCertsReady()
+        if (!prepareEngine(appContext, contextId)) return FetchResult.EMPTY
 
         val ext = GeckoRuntimeProvider.ensurePageBridgeExtension(appContext)
 

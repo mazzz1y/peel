@@ -161,20 +161,28 @@ this.peelCerts = class extends ExtensionAPI {
           const installed = [];
           const tracked = [];
 
-          for (const [fingerprint, entry] of desired) {
-            const existing = present.get(fingerprint);
-            let trusted = false;
-            if (existing) {
-              try {
-                trusted = db.isCertTrusted(
-                  existing,
-                  Ci.nsIX509Cert.CA_CERT,
-                  Ci.nsIX509CertDB.TRUSTED_SSL
-                );
-              } catch (e) {
-                trusted = false;
-              }
+          const isTrusted = (cert) => {
+            try {
+              return db.isCertTrusted(cert, Ci.nsIX509Cert.CA_CERT, Ci.nsIX509CertDB.TRUSTED_SSL);
+            } catch (e) {
+              return false;
             }
+          };
+
+          // Recorded before any trust is granted: a CA trusted without a record is one nothing
+          // knows to remove. The file is written in the background, so a kill right here can
+          // still lose the record.
+          const untrusted = [...desired.keys()].filter(fp => {
+            const existing = present.get(fp);
+            return !existing || !isTrusted(existing);
+          });
+          if (untrusted.some(fp => !previouslyInstalled.has(fp))) {
+            writeInstalledFingerprints([...new Set([...previouslyInstalled, ...untrusted])]);
+            Services.prefs.savePrefFile(null);
+          }
+
+          for (const [fingerprint, entry] of desired) {
+            const trusted = !untrusted.includes(fingerprint);
 
             if (!trusted) {
               try {
@@ -185,6 +193,7 @@ this.peelCerts = class extends ExtensionAPI {
                   commonName: entry.info.commonName,
                   message: String(e),
                 });
+                if (previouslyInstalled.has(fingerprint)) tracked.push(fingerprint);
                 continue;
               }
             }
