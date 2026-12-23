@@ -62,7 +62,7 @@ class MediaPlaybackService : MediaSessionService() {
     private var durationMs = 0L
     private var positionMs = 0L
     private var playbackRate = 1f
-    private var generation = 0
+    private var generation = NO_OWNER
 
     override fun onCreate() {
         super.onCreate()
@@ -88,7 +88,21 @@ class MediaPlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundPlaceholder()
+        // Media3 may have left the foreground meanwhile, and a start has to enter it.
+        if (intent?.action == ACTION_START) foregroundStarted = false
+        if (!startForegroundPlaceholder()) {
+            intent?.let(::reclaimStashedBitmap)
+            owner = NO_OWNER
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // An update that outlived the playback it was for must not bring the service back up.
+        if (generation == NO_OWNER && intent?.action in UPDATES) {
+            intent?.let(::reclaimStashedBitmap)
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_START -> handleStart(intent)
             ACTION_RESUME -> setPlaying(true)
@@ -114,7 +128,8 @@ class MediaPlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!playing) {
+        // Another window may have started playing, with its start still on its way in.
+        if (!playing && owner == generation) {
             broadcast(BROADCAST_STOP)
             pauseAllPlayersAndStopSelf()
         }
@@ -125,6 +140,7 @@ class MediaPlaybackService : MediaSessionService() {
             player.release()
             release()
         }
+        if (owner == generation) owner = NO_OWNER
         session = null
         peelPlayer = null
         mainHandler.removeCallbacks(releaseWakeLocksRunnable)
@@ -134,8 +150,8 @@ class MediaPlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private fun startForegroundPlaceholder() {
-        if (foregroundStarted) return
+    private fun startForegroundPlaceholder(): Boolean {
+        if (foregroundStarted) return true
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.app_name))
@@ -155,10 +171,9 @@ class MediaPlaybackService : MediaSessionService() {
             )
             foregroundStarted = true
         } catch (_: IllegalStateException) {
-            stopSelf()
         } catch (_: SecurityException) {
-            stopSelf()
         }
+        return foregroundStarted
     }
 
     private fun handleStart(intent: Intent) {
@@ -183,18 +198,21 @@ class MediaPlaybackService : MediaSessionService() {
         hasPrevious = false
         hasNext = false
 
+        mainHandler.removeCallbacks(releaseWakeLocksRunnable)
         acquireWakeLocks()
         if (!sessionAdded) {
             session?.let { addSession(it) }
             sessionAdded = true
         }
         notifyPlayerChanged()
+        triggerNotificationUpdate()
     }
 
     private fun handleUpdateMetadata(intent: Intent) {
         trackTitle = intent.getStringExtra(EXTRA_TRACK_TITLE)?.takeIf { it.isNotEmpty() }
         trackArtist = intent.getStringExtra(EXTRA_TRACK_ARTIST)?.takeIf { it.isNotEmpty() }
         trackAlbum = intent.getStringExtra(EXTRA_TRACK_ALBUM)?.takeIf { it.isNotEmpty() }
+        if (!intent.getBooleanExtra(EXTRA_HAS_ARTWORK, false)) trackArtworkBytes = null
         notifyPlayerChanged()
     }
 
@@ -228,7 +246,11 @@ class MediaPlaybackService : MediaSessionService() {
         playing = false
         mainHandler.removeCallbacks(releaseWakeLocksRunnable)
         releaseWakeLocks()
+        val retiring = generation
         mainHandler.post {
+            // Playback that started again right behind the stop keeps the session, also while its
+            // start is still on its way in.
+            if (!stopped || owner != retiring) return@post
             session?.run {
                 player.release()
                 release()
@@ -435,6 +457,7 @@ class MediaPlaybackService : MediaSessionService() {
         const val EXTRA_TRACK_TITLE = "track_title"
         const val EXTRA_TRACK_ARTIST = "track_artist"
         const val EXTRA_TRACK_ALBUM = "track_album"
+        const val EXTRA_HAS_ARTWORK = "has_artwork"
         const val EXTRA_HAS_PREVIOUS = "has_previous"
         const val EXTRA_HAS_NEXT = "has_next"
         const val EXTRA_DURATION_MS = "duration_ms"
@@ -444,6 +467,20 @@ class MediaPlaybackService : MediaSessionService() {
         const val EXTRA_GENERATION = "generation"
         const val EXTRA_CONTENT_INTENT = "content_intent"
         const val EXTRA_BITMAP_ID = "bitmap_id"
+
+        private const val NO_OWNER = 0
+        private val generations = java.util.concurrent.atomic.AtomicInteger(NO_OWNER)
+
+        private val UPDATES = setOf(
+            ACTION_RESUME, ACTION_PAUSE, ACTION_STOP, ACTION_UPDATE_METADATA,
+            ACTION_UPDATE_ACTIONS, ACTION_UPDATE_POSITION, ACTION_UPDATE_ARTWORK,
+        )
+
+        /** The generation of the playback the service was last started for. */
+        @Volatile
+        var owner = NO_OWNER
+
+        fun nextGeneration(): Int = generations.incrementAndGet()
 
         private val pendingBitmaps =
             java.util.concurrent.ConcurrentHashMap<Int, Bitmap>()

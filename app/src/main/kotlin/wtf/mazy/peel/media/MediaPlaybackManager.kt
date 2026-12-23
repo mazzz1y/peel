@@ -48,13 +48,19 @@ class MediaPlaybackManager(
 
     private var generation = 0
 
+    // Another window's media takes the one service over; from then on it is not this one's to
+    // update or stop, and playing again starts it anew.
+    private val ownsService: Boolean
+        get() = serviceStarted && MediaPlaybackService.owner == generation
+
+    private var metadata: GeckoMediaSession.Metadata? = null
+    private var features = 0L
+
     private var pendingDeactivation = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val deactivationTimeout = Runnable {
-        if (serviceStarted) {
-            sendAction(MediaPlaybackService.ACTION_STOP)
-            serviceStarted = false
-        }
+        if (ownsService) sendAction(MediaPlaybackService.ACTION_STOP)
+        serviceStarted = false
         pendingDeactivation = false
     }
 
@@ -111,6 +117,8 @@ class MediaPlaybackManager(
 
     override fun onActivated(session: GeckoSession, mediaSession: GeckoMediaSession) {
         this.mediaSession = mediaSession
+        metadata = null
+        features = 0L
         cancelPendingDeactivation()
     }
 
@@ -140,7 +148,7 @@ class MediaPlaybackManager(
             this.mediaSession = null
             onPlayingChanged(false)
         }
-        if (!serviceStarted) return
+        if (!ownsService) return
         scheduleDeactivation()
     }
 
@@ -149,11 +157,11 @@ class MediaPlaybackManager(
         cancelPendingDeactivation()
         onPlayingChanged(true)
         if (!backgroundPlayback) return
-        if (serviceStarted) {
+        if (ownsService) {
             sendAction(MediaPlaybackService.ACTION_RESUME)
             return
         }
-        generation++
+        generation = MediaPlaybackService.nextGeneration()
         val startIntent = MediaPlaybackService.createStartIntent(
             context, title, icon, webAppUuid, generation, contentIntent,
         )
@@ -165,20 +173,26 @@ class MediaPlaybackManager(
         } catch (_: SecurityException) {
             serviceStarted = false
         }
-        if (!serviceStarted) MediaPlaybackService.reclaimStashedBitmap(startIntent)
+        if (!serviceStarted) {
+            MediaPlaybackService.reclaimStashedBitmap(startIntent)
+            return
+        }
+        MediaPlaybackService.owner = generation
+        metadata?.let(::sendMetadata)
+        sendFeatures()
     }
 
     override fun onPause(session: GeckoSession, mediaSession: GeckoMediaSession) {
         this.mediaSession = mediaSession
         onPlayingChanged(false)
-        if (!serviceStarted) return
+        if (!ownsService) return
         sendAction(MediaPlaybackService.ACTION_PAUSE)
     }
 
     override fun onStop(session: GeckoSession, mediaSession: GeckoMediaSession) {
         this.mediaSession = mediaSession
         onPlayingChanged(false)
-        if (!serviceStarted) return
+        if (!ownsService) return
         sendAction(MediaPlaybackService.ACTION_PAUSE)
         scheduleDeactivation()
     }
@@ -201,16 +215,23 @@ class MediaPlaybackManager(
         meta: GeckoMediaSession.Metadata
     ) {
         this.mediaSession = mediaSession
-        if (!serviceStarted) return
+        // Sites often name the track before it plays; it is sent once the service starts.
+        metadata = meta
+        sendMetadata(meta)
+    }
+
+    private fun sendMetadata(meta: GeckoMediaSession.Metadata) {
+        if (!ownsService) return
         startService(
             Intent(context, MediaPlaybackService::class.java).apply {
                 action = MediaPlaybackService.ACTION_UPDATE_METADATA
+                putExtra(MediaPlaybackService.EXTRA_HAS_ARTWORK, meta.artwork != null)
                 putExtra(MediaPlaybackService.EXTRA_TRACK_TITLE, meta.title ?: "")
                 putExtra(MediaPlaybackService.EXTRA_TRACK_ARTIST, meta.artist ?: "")
                 putExtra(MediaPlaybackService.EXTRA_TRACK_ALBUM, meta.album ?: "")
             })
         meta.artwork?.getBitmap(ARTWORK_SIZE)?.accept { bitmap ->
-            if (bitmap != null && serviceStarted) {
+            if (bitmap != null && metadata === meta && ownsService) {
                 startService(
                     Intent(context, MediaPlaybackService::class.java).apply {
                         action = MediaPlaybackService.ACTION_UPDATE_ARTWORK
@@ -229,9 +250,8 @@ class MediaPlaybackManager(
         features: Long
     ) {
         this.mediaSession = mediaSession
-        val hasPrevious = (features and GeckoMediaSession.Feature.PREVIOUS_TRACK) != 0L
-        val hasNext = (features and GeckoMediaSession.Feature.NEXT_TRACK) != 0L
-        updateActions(hasPrevious, hasNext)
+        this.features = features
+        sendFeatures()
     }
 
     override fun onPositionState(
@@ -240,7 +260,7 @@ class MediaPlaybackManager(
         state: GeckoMediaSession.PositionState
     ) {
         this.mediaSession = mediaSession
-        if (!serviceStarted) return
+        if (!ownsService) return
         startService(
             Intent(context, MediaPlaybackService::class.java).apply {
                 action = MediaPlaybackService.ACTION_UPDATE_POSITION
@@ -253,23 +273,27 @@ class MediaPlaybackManager(
     fun release() {
         mainHandler.removeCallbacks(deactivationTimeout)
         pendingDeactivation = false
-        if (serviceStarted) {
-            sendAction(MediaPlaybackService.ACTION_STOP)
-            serviceStarted = false
-        }
+        if (ownsService) sendAction(MediaPlaybackService.ACTION_STOP)
+        serviceStarted = false
         unregisterReceiver()
         session?.mediaSessionDelegate = null
         session = null
         mediaSession = null
     }
 
-    private fun updateActions(hasPrevious: Boolean, hasNext: Boolean) {
-        if (!serviceStarted) return
+    private fun sendFeatures() {
+        if (!ownsService) return
         startService(
             Intent(context, MediaPlaybackService::class.java).apply {
                 action = MediaPlaybackService.ACTION_UPDATE_ACTIONS
-                putExtra(MediaPlaybackService.EXTRA_HAS_PREVIOUS, hasPrevious)
-                putExtra(MediaPlaybackService.EXTRA_HAS_NEXT, hasNext)
+                putExtra(
+                    MediaPlaybackService.EXTRA_HAS_PREVIOUS,
+                    (features and GeckoMediaSession.Feature.PREVIOUS_TRACK) != 0L,
+                )
+                putExtra(
+                    MediaPlaybackService.EXTRA_HAS_NEXT,
+                    (features and GeckoMediaSession.Feature.NEXT_TRACK) != 0L,
+                )
             })
     }
 

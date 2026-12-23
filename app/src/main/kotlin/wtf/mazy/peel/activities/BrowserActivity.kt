@@ -438,7 +438,7 @@ class BrowserActivity : BaseSessionHost() {
 
     override fun onWebFullscreenExit() {
         super.onWebFullscreenExit()
-        videoPip.update()
+        videoPip.onFullscreenVideo(null)
     }
 
     override fun onUserLeaveHint() {
