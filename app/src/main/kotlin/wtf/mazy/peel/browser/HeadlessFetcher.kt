@@ -30,6 +30,8 @@ import wtf.mazy.peel.R
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider
 import wtf.mazy.peel.gecko.SandboxSession
 import wtf.mazy.peel.model.EffectiveSettings
+import wtf.mazy.peel.util.WebOrigin
+import wtf.mazy.peel.util.WebUrl
 import java.net.URL
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -267,6 +269,7 @@ class HeadlessFetcher(
             ?: manifest?.optString("short_name")?.ifEmpty { null }
         val startUrl = manifest?.optString("start_url")?.ifEmpty { null }
             ?.let { resolveUrl(manifestUrlUsed ?: pageUrl, it) }
+            ?.let(WebUrl::accept)
         val bestTitle = manifestName ?: pages.lastOrNull()?.title
         val scopeExtensionDomains = parseScopeExtensions(manifest)
 
@@ -431,7 +434,7 @@ class HeadlessFetcher(
             if (!isAllowedRemoteUrl(origin)) continue
             val host = runCatching { URL(origin).host }.getOrNull()
                 ?.lowercase()
-                ?.removePrefix("www.")
+                ?.let(WebOrigin::withoutWww)
             if (host.isNullOrEmpty()) continue
             hosts += host
         }

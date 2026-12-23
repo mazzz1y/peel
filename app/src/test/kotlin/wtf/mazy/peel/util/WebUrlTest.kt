@@ -47,6 +47,8 @@ class WebUrlTest {
             "<https://example.com/x>" to "https://example.com/x",
             "Title\nhttps://example.com/x/\nmore" to "https://example.com/x/",
             "HTTPS://EXAMPLE.COM/A." to "HTTPS://EXAMPLE.COM/A",
+            "https://example.com/a_(b))).," to "https://example.com/a_(b)",
+            "https://example.com/[x]]" to "https://example.com/[x]",
             "no link here" to null,
             "javascript:alert(1) https://" to null,
         ),

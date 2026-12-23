@@ -127,7 +127,9 @@ private fun DateTimePickerSession.showDatePicker(
         .apply { if (validators.isNotEmpty()) setValidator(CompositeDateValidator.allOf(validators)) }
         .build()
 
-    val selection = initial.coerceAtLeast(min ?: initial).coerceAtMost(max ?: initial)
+    val selection = initial
+        .let { if (min != null) it.coerceAtLeast(min) else it }
+        .let { if (max != null) it.coerceAtMost(max) else it }
 
     val picker = MaterialDatePicker.Builder.datePicker()
         .setSelection(HtmlDateTime.toUtcMillis(selection))

@@ -16,13 +16,15 @@ object WebUrl {
     // Sentence punctuation after a link isn't part of it; a closing bracket is only when the link
     // opened it, as in `Kotlin_(language)`.
     private fun trimSentence(link: String): String {
+        val counts = link.groupingBy { it }.eachCount().toMutableMap()
         var end = link.length
         while (end > 0) {
             val last = link[end - 1]
             val opening = CLOSING[last]
-            val unbalanced = opening != null &&
-                    link.substring(0, end).count { it == opening } < link.substring(0, end).count { it == last }
-            if (last in PUNCTUATION || unbalanced) end-- else break
+            val unbalanced = opening != null && (counts[opening] ?: 0) < counts.getValue(last)
+            if (last !in PUNCTUATION && !unbalanced) break
+            counts[last] = counts.getValue(last) - 1
+            end--
         }
         return link.substring(0, end)
     }

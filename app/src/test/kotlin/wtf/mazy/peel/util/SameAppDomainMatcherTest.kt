@@ -25,6 +25,10 @@ class SameAppDomainMatcherTest {
             Triple("https://www.google.com/", "host-re:(.*\\.)?google\\.com", true),
             Triple("intent://blocked.example/x#Intent;end", "blocked.example", true),
             Triple("ftp://files.blocked.example/", "blocked.example", true),
+            Triple("https://www.co/", "www.co", true),
+            Triple("https://other.co/", "www.co", false),
+            Triple("https://www.example.com/", "www.example.com", true),
+            Triple("https://www.co/x", "url:www.co/x", true),
             Triple("about:blank", "blank", false),
             Triple("https://example.com/", "re:(", false),
         )

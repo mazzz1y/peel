@@ -105,7 +105,7 @@ sealed interface UrlRule {
         }
 
         private fun foldHost(host: String): String =
-            (WebOrigin.host(host) ?: host.lowercase()).removePrefix("www.")
+            WebOrigin.withoutWww(WebOrigin.host(host) ?: host.lowercase())
 
         private fun splitHostPath(value: String): Pair<String, String>? {
             val slash = value.indexOf('/')

@@ -8,7 +8,7 @@ data class WebOrigin(val scheme: String, val host: String, val port: Int) {
 
     val hasDefaultPort: Boolean get() = port == (DEFAULT_PORTS[scheme] ?: NO_PORT)
 
-    val hostWithoutWww: String get() = withoutPrefix(host, WWW)
+    val hostWithoutWww: String get() = withoutWww(host)
 
     /** The host Peel finds a web app by: a site's `www.` and mobile `m.` addresses are one. */
     val canonicalHost: String get() = canonicalHost(host)
@@ -49,7 +49,9 @@ data class WebOrigin(val scheme: String, val host: String, val port: Int) {
             return port?.let { WebOrigin(scheme, host, it) }
         }
 
-        fun canonicalHost(host: String): String = withoutPrefix(withoutPrefix(host, WWW), MOBILE)
+        fun canonicalHost(host: String): String = withoutPrefix(withoutWww(host), MOBILE)
+
+        fun withoutWww(host: String): String = withoutPrefix(host, WWW)
 
         private fun withoutPrefix(host: String, prefix: String): String {
             val rest = host.removePrefix(prefix)

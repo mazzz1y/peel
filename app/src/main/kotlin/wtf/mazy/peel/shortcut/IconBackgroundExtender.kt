@@ -30,7 +30,10 @@ object IconBackgroundExtender {
     fun sampleBackgroundColor(trimmed: Bitmap): Int {
         val w = trimmed.width
         val h = trimmed.height
-        val offset = (minOf(w, h) * EDGE_SAMPLE_RATIO).toInt().coerceAtLeast(1)
+        val shortSide = minOf(w, h)
+        val offset = (shortSide * EDGE_SAMPLE_RATIO).toInt()
+            .coerceAtLeast(1)
+            .coerceAtMost(shortSide - 1)
         val samples = buildList {
             addAll(collectAlong(w) { trimmed[it, offset] })
             addAll(collectAlong(w) { trimmed[it, h - 1 - offset] })

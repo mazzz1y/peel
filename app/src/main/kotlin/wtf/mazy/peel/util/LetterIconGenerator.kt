@@ -90,7 +90,7 @@ object LetterIconGenerator {
     }
 
     private fun pickColor(key: String): Int {
-        val index = abs(key.hashCode()) % COLORS.size
-        return COLORS[index]
+        val index = abs(key.hashCode().toLong()) % COLORS.size
+        return COLORS[index.toInt()]
     }
 }

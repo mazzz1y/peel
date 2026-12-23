@@ -3,6 +3,8 @@ package wtf.mazy.peel.model
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KMutableProperty1
 
+private const val HTTP = "http://"
+
 /** Settings after override → group → global resolution; every field is concrete. */
 @Serializable
 data class EffectiveSettings(
@@ -60,8 +62,8 @@ data class EffectiveSettings(
     val allowStatusBarFill: Boolean,
 ) {
     fun upgradeUrl(url: String): String =
-        if (alwaysHttps && url.startsWith("http://")) {
-            url.replaceFirst("http://", "https://")
+        if (alwaysHttps && url.startsWith(HTTP, ignoreCase = true)) {
+            "https://" + url.substring(HTTP.length)
         } else url
 }
 

@@ -142,8 +142,8 @@ object Shortcuts {
         val hadPadding = trimmed != null && trimmed !== bitmap
 
         val scale = min(logoSizePx.toFloat() / source.width, logoSizePx.toFloat() / source.height)
-        val scaledWidth = (source.width * scale).toInt()
-        val scaledHeight = (source.height * scale).toInt()
+        val scaledWidth = (source.width * scale).toInt().coerceAtLeast(1)
+        val scaledHeight = (source.height * scale).toInt().coerceAtLeast(1)
 
         val scaledBitmap = source.scale(scaledWidth, scaledHeight)
 
