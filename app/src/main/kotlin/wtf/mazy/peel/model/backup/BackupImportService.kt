@@ -54,9 +54,13 @@ object BackupImportService {
 
         if (groupUuidMap.isEmpty()) return 0
 
-        val defaultGroupUuid = groupUuidMap.values.first()
-        return importWebsites(parsed, selectedUuids) { surrogate ->
-            surrogate.groupUuid?.let(groupUuidMap::get) ?: defaultGroupUuid
+        // The import screen lists web apps under their group; one without an imported group was
+        // never shown there.
+        val listed = parsed.backupData.websites
+            .filter { it.groupUuid in groupUuidMap }
+            .mapTo(mutableSetOf()) { it.uuid }
+        return importWebsites(parsed, selectedUuids intersect listed) { surrogate ->
+            groupUuidMap[surrogate.groupUuid]
         }
     }
 

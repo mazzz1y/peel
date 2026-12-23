@@ -60,6 +60,13 @@ class SettingsHubController(
     }
 
     fun exportBackup() {
+        activity.lifecycleScope.launch {
+            DataManager.awaitReady()
+            requestExport()
+        }
+    }
+
+    private fun requestExport() {
         ShareSecretsDialog.requireForSecrets(
             activity,
             DataManager.groups,
@@ -162,6 +169,7 @@ class SettingsHubController(
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .dismissOnDestroyOf(activity)
     }
 
     fun onDestroy() {

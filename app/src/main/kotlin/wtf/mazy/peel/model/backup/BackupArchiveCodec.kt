@@ -11,12 +11,14 @@ import wtf.mazy.peel.model.UrlRule
 import wtf.mazy.peel.model.WebAppSettings
 import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.Const
+import wtf.mazy.peel.util.deleteEntriesOlderThan
 import wtf.mazy.peel.util.isCanonicalUuid
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -84,10 +86,17 @@ object BackupArchiveCodec {
     ): File? {
         return try {
             val filename = BackupPolicy.buildFilename(prefix)
-            val file = File(App.appContext.cacheDir, "${BackupPolicy.SHARE_DIR}/$filename")
-            file.parentFile?.mkdirs()
-            if (file.exists()) file.delete()
-            FileOutputStream(file).use { writeArchive(it, backupData, iconOwners) }
+            val shares = File(App.appContext.cacheDir, BackupPolicy.SHARE_DIR)
+            shares.deleteEntriesOlderThan()
+            // The receiving app keeps access to the path, so the next share must not reuse it.
+            val dir = File(shares, UUID.randomUUID().toString()).apply { mkdirs() }
+            val file = File(dir, filename)
+            try {
+                FileOutputStream(file).use { writeArchive(it, backupData, iconOwners) }
+            } catch (e: Exception) {
+                dir.deleteRecursively()
+                throw e
+            }
             file
         } catch (_: Exception) {
             null
@@ -103,7 +112,13 @@ object BackupArchiveCodec {
             writeMarker(zip, BackupPolicy.BACKUP_VERSION)
             writeDataJson(zip, backupData)
             var iconByteBudget = MAX_TOTAL_ENCODED_ICON_BYTES
-            iconOwners.forEach { iconByteBudget -= writeIconEntry(zip, it, iconByteBudget) }
+            var iconCount = 0
+            for (owner in iconOwners) {
+                if (iconCount == MAX_ICON_COUNT) break
+                val written = writeIconEntry(zip, owner, iconByteBudget)
+                iconByteBudget -= written
+                if (written > 0) iconCount++
+            }
         }
     }
 
@@ -154,8 +169,10 @@ object BackupArchiveCodec {
     }
 
     private fun writeDataJson(zip: ZipOutputStream, backupData: BackupData) {
+        val json = prettyJson.encodeToString(backupData).toByteArray()
+        if (json.size > MAX_DATA_BYTES) throw IOException("Backup data exceeds size limit")
         zip.putNextEntry(ZipEntry(BackupPolicy.DATA_ENTRY))
-        zip.write(prettyJson.encodeToString(backupData).toByteArray())
+        zip.write(json)
         zip.closeEntry()
     }
 
@@ -165,19 +182,20 @@ object BackupArchiveCodec {
         if (!iconOwner.hasCustomIcon) return 0
         val bitmap = BitmapFactory.decodeFile(iconOwner.iconFile.absolutePath) ?: return 0
         val encoded = BoundedBackupBuffer(minOf(MAX_ICON_BYTES, budget))
-        try {
+        // Only an icon that will not fit is left out; a failure to write fails the export.
+        val bytes = try {
             if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, encoded)) return 0
-            val bytes = encoded.toByteArray()
-            zip.putNextEntry(ZipEntry("${BackupPolicy.ICONS_PREFIX}${iconOwner.uuid}.png"))
-            zip.write(bytes)
-            zip.closeEntry()
-            return bytes.size
+            encoded.toByteArray()
         } catch (_: IOException) {
             return 0
         } finally {
             encoded.clear()
             bitmap.recycle()
         }
+        zip.putNextEntry(ZipEntry("${BackupPolicy.ICONS_PREFIX}${iconOwner.uuid}.png"))
+        zip.write(bytes)
+        zip.closeEntry()
+        return bytes.size
     }
 
     private fun parseArchive(zip: ZipInputStream): BackupSource {
@@ -188,8 +206,10 @@ object BackupArchiveCodec {
         val iconBytes = mutableMapOf<String, ByteArray>()
         var iconByteBudget = MAX_TOTAL_ENCODED_ICON_BYTES
 
+        var entryCount = 0
         var entry: ZipEntry? = zip.nextEntry
         while (entry != null) {
+            if (++entryCount > MAX_ENTRY_COUNT) return BackupSource.NotABackup
             when {
                 entry.name == BackupPolicy.MARKER_ENTRY -> {
                     markerVersion = zip.readBounded(MAX_MARKER_BYTES)
@@ -237,7 +257,7 @@ object BackupArchiveCodec {
             return BackupSource.Protected(params, cryptoBytes, payload)
         }
 
-        val parsed = buildParsedBackup(jsonString, decodeIcons(iconBytes), markerVersion)
+        val parsed = buildParsedBackup(jsonString, decodeIcons(iconBytes))
         return if (parsed == null) BackupSource.NotABackup else BackupSource.Plain(parsed)
     }
 
@@ -260,7 +280,6 @@ object BackupArchiveCodec {
     private fun buildParsedBackup(
         jsonString: String?,
         icons: Map<String, Bitmap>,
-        markerVersion: String?,
     ): ParsedBackup? {
         if (jsonString == null) return null
 
@@ -272,7 +291,8 @@ object BackupArchiveCodec {
             }
         if (backupData.version != BackupPolicy.BACKUP_VERSION) return null
         if (!hasValidUuids(backupData)) return null
-        return ParsedBackup(normalizeUrlRules(backupData), icons, markerVersion)
+        val owners = (backupData.websites.map { it.uuid } + backupData.groups.map { it.uuid }).toSet()
+        return ParsedBackup(normalizeUrlRules(backupData), icons.filterKeys(owners::contains))
     }
 
     private fun normalizeUrlRules(backupData: BackupData): BackupData =
@@ -291,9 +311,12 @@ object BackupArchiveCodec {
     // Uuids from a backup end up in filesystem paths (IconOwner.iconFile), so a
     // malformed uuid is a path traversal vector, not just bad data.
     private fun hasValidUuids(backupData: BackupData): Boolean =
-        backupData.websites.all { it.uuid.isEntityUuid() } &&
-                backupData.groups.all { it.uuid.isEntityUuid() } &&
-                backupData.proxies.all { it.uuid.isEntityUuid() }
+        hasUniqueEntityUuids(backupData.websites.map { it.uuid } + backupData.groups.map { it.uuid }) &&
+                hasUniqueEntityUuids(backupData.proxies.map { it.uuid })
+
+    // Web apps and groups share icon files and sandbox ids, so theirs must differ as well.
+    private fun hasUniqueEntityUuids(uuids: List<String>): Boolean =
+        uuids.all { it.isEntityUuid() } && uuids.distinctBy { it.lowercase() }.size == uuids.size
 
     // The reserved id names the global settings row, which only the global part of a backup
     // may write.
@@ -335,6 +358,7 @@ object BackupArchiveCodec {
     private const val MAX_DATA_BYTES = 32 * 1024 * 1024
     private const val MAX_ICON_BYTES = 4 * 1024 * 1024
     private const val MAX_ICON_COUNT = 1024
+    private const val MAX_ENTRY_COUNT = 4096
     private const val MAX_ICON_DIMENSION_PX = 2048
     private const val MAX_TOTAL_ICON_MEMORY_BYTES = 128 * 1024 * 1024
 }

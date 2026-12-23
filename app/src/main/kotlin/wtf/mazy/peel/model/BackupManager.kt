@@ -19,7 +19,6 @@ enum class ImportMode {
 data class ParsedBackup(
     val backupData: BackupData,
     val icons: Map<String, android.graphics.Bitmap>,
-    val markerVersion: String? = null,
 )
 
 object BackupManager {

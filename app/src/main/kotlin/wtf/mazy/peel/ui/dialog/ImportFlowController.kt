@@ -55,7 +55,11 @@ class ImportFlowController(
             loader = loader,
             showLoader = true,
             loadingRes = R.string.importing,
-            ioTask = { BackupManager.readBackupSource(uri) },
+            ioTask = {
+                // Whether the import needs an unlock is read from the stored settings.
+                DataManager.awaitReady()
+                BackupManager.readBackupSource(uri)
+            },
         ) { source ->
             when (source) {
                 is BackupSource.Plain -> dispatchParsed(source.parsed)
