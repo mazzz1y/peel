@@ -59,21 +59,16 @@ abstract class ToolbarBaseActivity<VB : ViewBinding> : PeelActivity() {
     // would otherwise show and save the defaults over the stored settings.
     protected fun whenDataReady(build: () -> Unit) {
         if (DataManager.load.value == DataLoad.Ready) {
-            dataReady = true
             build()
             return
         }
         baseBinding.root.visibility = View.INVISIBLE
         lifecycleScope.launch {
             DataManager.load.first { it == DataLoad.Ready }
-            dataReady = true
             baseBinding.root.visibility = View.VISIBLE
             build()
         }
     }
-
-    protected var dataReady = false
-        private set
 
     private var unlockNeeded = false
     private var unlockedAlready = false

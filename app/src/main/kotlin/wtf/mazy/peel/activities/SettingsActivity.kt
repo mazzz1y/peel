@@ -1,5 +1,6 @@
 package wtf.mazy.peel.activities
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -86,7 +87,7 @@ class SettingsActivity : ToolbarBaseActivity<GlobalSettingsBinding>() {
 
     override fun onPause() {
         super.onPause()
-        if (!dataReady) return
+        if (!::originalSnapshot.isInitialized) return
         editableSettings.settings.sanitize()
         lifecycleScope.launch {
             withContext(NonCancellable) {
@@ -96,7 +97,7 @@ class SettingsActivity : ToolbarBaseActivity<GlobalSettingsBinding>() {
     }
 
     override fun finish() {
-        if (!dataReady) return super.finish()
+        if (!::originalSnapshot.isInitialized) return super.finish()
         editableSettings.settings.sanitize()
         val changed =
             ApplyTimingRegistry.changedKeys(originalSnapshot, editableSettings.settings)
@@ -120,8 +121,12 @@ class SettingsActivity : ToolbarBaseActivity<GlobalSettingsBinding>() {
             lifecycleScope,
             certificateImporter = { consumer ->
                 pendingCertificateConsumer = consumer
-                pickerOpening()
-                certificatePickerLauncher.launch(CERTIFICATE_MIME_TYPES)
+                try {
+                    certificatePickerLauncher.launch(CERTIFICATE_MIME_TYPES)
+                    pickerOpening()
+                } catch (_: ActivityNotFoundException) {
+                    toast(R.string.no_filemanager, long = true)
+                }
             },
         )
 

@@ -12,7 +12,6 @@ import androidx.fragment.app.DialogFragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.serialization.json.Json
 import wtf.mazy.peel.R
 import wtf.mazy.peel.model.SettingCategory
 import wtf.mazy.peel.model.SettingDefinition
@@ -22,7 +21,6 @@ import wtf.mazy.peel.model.WebAppSettings
 class OverridePickerDialog : DialogFragment() {
 
     private var listener: OnSettingSelectedListener? = null
-    private var currentSettings: WebAppSettings? = null
 
     interface OnSettingSelectedListener {
         fun onSettingSelected(setting: SettingDefinition)
@@ -31,7 +29,7 @@ class OverridePickerDialog : DialogFragment() {
     companion object {
         private const val VIEW_TYPE_HEADER = 0
         private const val VIEW_TYPE_SETTING = 1
-        private const val ARG_CURRENT_SETTINGS = "current_settings"
+        private const val ARG_OVERRIDDEN_KEYS = "overridden_keys"
 
         fun newInstance(
             currentSettings: WebAppSettings,
@@ -41,7 +39,7 @@ class OverridePickerDialog : DialogFragment() {
                 this.listener = listener
                 arguments =
                     Bundle().apply {
-                        putString(ARG_CURRENT_SETTINGS, Json.encodeToString(currentSettings))
+                        putStringArrayList(ARG_OVERRIDDEN_KEYS, ArrayList(currentSettings.overriddenKeys))
                     }
             }
         }
@@ -54,15 +52,9 @@ class OverridePickerDialog : DialogFragment() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        arguments?.getString(ARG_CURRENT_SETTINGS)?.let {
-            currentSettings = Json.decodeFromString(it)
-        }
-    }
-
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        if (currentSettings == null || listener == null) {
+        val overriddenKeys = arguments?.getStringArrayList(ARG_OVERRIDDEN_KEYS)?.toSet()
+        if (overriddenKeys == null || listener == null) {
             dismissAllowingStateLoss()
             return MaterialAlertDialogBuilder(requireContext()).create()
         }
@@ -72,8 +64,6 @@ class OverridePickerDialog : DialogFragment() {
 
         val recyclerView = view.findViewById<RecyclerView>(R.id.recycler_settings)
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
-
-        val overriddenKeys = currentSettings?.overriddenKeys?.toSet() ?: emptySet()
 
         val settingsGrouped =
             SettingRegistry.overridable

@@ -500,7 +500,6 @@ object DataManager {
             .withExistingProxy(current.proxyUuids)
         repository.upsertGroup(group)
         publish(current.copy(groups = current.groups.replacingOrAppending(group) { it.uuid }))
-        afterCommit { sideEffects.onShortcutOwnerChanged(group) }
     }
 
     private fun handleRemoveGroup(action: Action.RemoveGroup) {

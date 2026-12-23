@@ -113,7 +113,7 @@ class WebAppSettingsActivity :
             imgWebAppIcon.setOnClickListener { iconEditor.onIconTap() }
             titleUrlBlock.setOnClickListener { showEditDialog(draft) }
             setupFetchButton(draft)
-            setupOverridePicker(draft.value.settings)
+            setupOverridePicker(draft.value.settings, ownerProtected = Protection.of(stored))
             val proxyController = setupSandboxSwitch(draft)
             setupGroupPicker(draft) { proxyController.refresh() }
             SettingsSurface.apply(binding.root.findViewById(R.id.identityBlock), GroupPosition.ONLY)
@@ -137,9 +137,9 @@ class WebAppSettingsActivity :
         webApp.settings.sanitize(asOverride = true)
         lifecycleScope.launch {
             withContext(NonCancellable) {
-                DataManager.replaceWebApp(webApp)
+                val stored = DataManager.replaceWebApp(webApp)
                 iconEditor.awaitSaved()
-                Shortcuts.updatePinnedShortcut(webApp, this@WebAppSettingsActivity)
+                if (stored) Shortcuts.updatePinnedShortcut(webApp, this@WebAppSettingsActivity)
             }
         }
     }
@@ -261,7 +261,10 @@ class WebAppSettingsActivity :
             return
         }
 
-        fetchDialog.show(R.string.fetch_step_loading, onCancel = ::cancelActiveFetch)
+        fetchDialog.show(R.string.fetch_step_loading, onCancel = {
+            intent.removeExtra(Const.INTENT_AUTO_FETCH)
+            cancelActiveFetch()
+        })
         fetchGeneration += 1
         val generation = fetchGeneration
 
@@ -300,6 +303,7 @@ class WebAppSettingsActivity :
         val webApp = draft.value
         val candidates = result.candidates
         if (candidates.isEmpty()) {
+            intent.removeExtra(Const.INTENT_AUTO_FETCH)
             fetchDialog.dismiss()
             toast(R.string.fetch_failed)
             return
@@ -351,6 +355,7 @@ class WebAppSettingsActivity :
             },
             configure = {
                 setOnCancelListener {
+                    intent.removeExtra(Const.INTENT_AUTO_FETCH)
                     promptUrlUpdate(draft, urlSuggestion) {
                         promptScopeExtensions(draft, scopeDomains)
                     }
@@ -383,6 +388,7 @@ class WebAppSettingsActivity :
         urlSuggestion: Pair<String, Int>?,
         scopeDomains: List<String>,
     ) {
+        intent.removeExtra(Const.INTENT_AUTO_FETCH)
         fetchDialog.dismiss()
         if (!candidate.title.isNullOrEmpty()) {
             txtWebAppName.text = candidate.title
@@ -443,13 +449,14 @@ class WebAppSettingsActivity :
 
     private lateinit var overrideController: OverridePickerController
 
-    private fun setupOverridePicker(settings: WebAppSettings) {
+    private fun setupOverridePicker(settings: WebAppSettings, ownerProtected: Boolean) {
         overrideController =
             OverridePickerController(
                 this,
                 settings,
                 linearLayoutOverrides,
                 btnAddOverride,
+                ownerProtected,
             )
         overrideController.setup()
     }
@@ -468,6 +475,7 @@ class WebAppSettingsActivity :
     }
 
     override fun onSettingSelected(setting: SettingDefinition) {
-        overrideController.onSettingSelected(setting)
+        // The picker can come back before the screen it belongs to has its data.
+        if (::overrideController.isInitialized) overrideController.onSettingSelected(setting)
     }
 }

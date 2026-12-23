@@ -14,6 +14,7 @@ import wtf.mazy.peel.model.SandboxOwner
 import wtf.mazy.peel.model.sandboxed
 import wtf.mazy.peel.model.withEphemeral
 import wtf.mazy.peel.ui.common.Draft
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.toast
 
 class SandboxSwitchController<T : SandboxOwner<T, P>, P : ProxyChoice>(
@@ -45,7 +46,9 @@ class SandboxSwitchController<T : SandboxOwner<T, P>, P : ProxyChoice>(
                     .setNegativeButton(R.string.cancel) { _, _ ->
                         switchSandbox.isChecked = true
                     }
+                    .setOnCancelListener { switchSandbox.isChecked = true }
                     .show()
+                    .dismissOnDestroyOf(activity)
             } else {
                 setSandboxEnabled()
             }
@@ -63,7 +66,9 @@ class SandboxSwitchController<T : SandboxOwner<T, P>, P : ProxyChoice>(
                     .setNegativeButton(R.string.cancel) { _, _ ->
                         switchEphemeral.isChecked = false
                     }
+                    .setOnCancelListener { switchEphemeral.isChecked = false }
                     .show()
+                    .dismissOnDestroyOf(activity)
             } else {
                 draft.update { it.withEphemeral(false) }
                 updateClearButtonVisibility()
@@ -88,6 +93,7 @@ class SandboxSwitchController<T : SandboxOwner<T, P>, P : ProxyChoice>(
             .setPositiveButton(R.string.ok) { _, _ -> clearSandboxData() }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .dismissOnDestroyOf(activity)
     }
 
     private fun setSandboxEnabled() {

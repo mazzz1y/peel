@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import wtf.mazy.peel.R
 import wtf.mazy.peel.model.IconOwner
+import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.toast
 
 class IconEditorController(
@@ -48,6 +49,7 @@ class IconEditorController(
                     }
                 }
                 .show()
+                .dismissOnDestroyOf(activity)
         } else {
             launchPicker()
         }
@@ -60,16 +62,15 @@ class IconEditorController(
 
     private fun launchPicker() {
         try {
-            onPickerOpening()
             launcher.launch("image/*")
+            onPickerOpening()
         } catch (_: Exception) {
             activity.toast(R.string.icon_not_found)
         }
     }
 
     private fun removeIcon(owner: IconOwner) {
-        owner.deleteIcon()
-        refreshIcon()
+        save { owner.deleteIcon() }
     }
 
     /** Saves [bitmap] as [owner]'s icon, past the screen's own lifetime; [awaitSaved] waits for it. */

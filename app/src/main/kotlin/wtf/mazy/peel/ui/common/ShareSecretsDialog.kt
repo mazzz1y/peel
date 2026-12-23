@@ -9,6 +9,7 @@ import wtf.mazy.peel.model.WebApp
 import wtf.mazy.peel.model.WebAppGroup
 import wtf.mazy.peel.model.WebAppSettings
 import wtf.mazy.peel.ui.ProtectionGate
+import wtf.mazy.peel.util.dismissOnDestroyOf
 
 object ShareSecretsDialog {
     fun confirmForWebApps(
@@ -75,5 +76,6 @@ object ShareSecretsDialog {
             .setPositiveButton(R.string.share_secrets_exclude) { _, _ -> onDecision(false) }
             .setNegativeButton(R.string.share_secrets_include) { _, _ -> onDecision(true) }
             .show()
+            .dismissOnDestroyOf(activity)
     }
 }

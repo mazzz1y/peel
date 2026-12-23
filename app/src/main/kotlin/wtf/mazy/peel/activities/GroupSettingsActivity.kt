@@ -21,6 +21,7 @@ import wtf.mazy.peel.model.Protection
 import wtf.mazy.peel.model.SettingDefinition
 import wtf.mazy.peel.model.WebAppGroup
 import wtf.mazy.peel.model.WebAppSettings
+import wtf.mazy.peel.shortcut.Shortcuts
 import wtf.mazy.peel.ui.IconEditorController
 import wtf.mazy.peel.ui.common.Draft
 import wtf.mazy.peel.ui.common.GroupPosition
@@ -88,7 +89,7 @@ class GroupSettingsActivity :
             setupSandboxSwitch()
             SettingsSurface.apply(binding.root.findViewById(R.id.identityBlock), GroupPosition.ONLY)
             SettingsSurface.bindGroup(binding.settingsRowsGroup)
-            setupOverridePicker()
+            setupOverridePicker(ownerProtected = Protection.of(stored))
             setupScrollInsets(binding.scrollView)
         }
     }
@@ -101,7 +102,9 @@ class GroupSettingsActivity :
         group.settings.sanitize(asOverride = true)
         lifecycleScope.launch {
             withContext(NonCancellable) {
-                DataManager.replaceGroup(group)
+                val stored = DataManager.replaceGroup(group)
+                iconEditor.awaitSaved()
+                if (stored) Shortcuts.updatePinnedShortcut(group, this@GroupSettingsActivity)
             }
         }
     }
@@ -159,7 +162,7 @@ class GroupSettingsActivity :
 
     private lateinit var overrideController: OverridePickerController
 
-    private fun setupOverridePicker() {
+    private fun setupOverridePicker(ownerProtected: Boolean) {
         val settings = draft?.value?.settings ?: return
         overrideController =
             OverridePickerController(
@@ -167,11 +170,13 @@ class GroupSettingsActivity :
                 settings,
                 linearLayoutOverrides,
                 btnAddOverride,
+                ownerProtected,
             )
         overrideController.setup()
     }
 
     override fun onSettingSelected(setting: SettingDefinition) {
-        overrideController.onSettingSelected(setting)
+        // The picker can come back before the screen it belongs to has its data.
+        if (::overrideController.isInitialized) overrideController.onSettingSelected(setting)
     }
 }

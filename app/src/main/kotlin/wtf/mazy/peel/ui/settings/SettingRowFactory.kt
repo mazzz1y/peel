@@ -580,7 +580,7 @@ class SettingRowFactory(
 
         fun availableFromCodes(): List<String> {
             val taken = fromCodesUsedByOtherRows()
-            return allFromCodes.filter { it !in taken }
+            return allFromCodes.filter { it !in taken && it != currentTo }
         }
 
         fun availableToLanguages(): List<TranslationsController.Language> =
@@ -673,9 +673,6 @@ class SettingRowFactory(
             updateUndoVisibility(btnUndo, setting, settings)
         }
 
-        if (buttonStrategy is ButtonStrategy.Override && getList(settings, setting.key) == null) {
-            setList(settings, setting.key, emptyList())
-        }
         configureButtons(
             view, btnRemove, btnUndo, setting, settings,
             onBeforeRemove = { setList(settings, setting.key, null) },
