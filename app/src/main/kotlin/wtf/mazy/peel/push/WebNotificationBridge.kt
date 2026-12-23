@@ -34,6 +34,9 @@ object WebNotificationBridge {
             ): Boolean = size > MAX_ACTIVE_NOTIFICATIONS
         }
 
+    // Not bounded like the posted ones: losing an entry here would drop a notification unshown.
+    private val postingNotifications = mutableMapOf<String, WebNotification>()
+
     fun attach(runtime: GeckoRuntime, context: Context) {
         val appContext = context.applicationContext
         runtime.webNotificationDelegate = object : WebNotificationDelegate {
@@ -51,6 +54,7 @@ object WebNotificationBridge {
             override fun onCloseNotification(notification: WebNotification) {
                 NotificationManagerCompat.from(appContext)
                     .cancel(notification.tag, NOTIFICATION_ID)
+                postingNotifications.remove(notification.tag)
                 activeNotifications.remove(notification.tag)
             }
         }
@@ -91,10 +95,12 @@ object WebNotificationBridge {
         val channelName = sandboxTitle(contextId, target) ?: host
 
         ensureChannel(context, channelKey, channelName)
-        activeNotifications[notification.tag] = notification
+        postingNotifications[notification.tag] = notification
 
         val largeIcon = target?.let { withContext(Dispatchers.IO) { it.resolveIcon() } }
-        if (notification.tag !in activeNotifications) return
+        // Closed by its site, or replaced by a newer one under the same tag.
+        if (!postingNotifications.remove(notification.tag, notification)) return
+        activeNotifications[notification.tag] = notification
         val builder = NotificationCompat.Builder(context, channelKey)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(notification.title?.takeUnless { it.isBlank() } ?: channelName)

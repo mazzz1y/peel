@@ -1,5 +1,6 @@
 package wtf.mazy.peel.activities
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.Menu
@@ -28,6 +29,7 @@ import wtf.mazy.peel.ui.entitylist.EntityListAdapter
 import wtf.mazy.peel.ui.entitylist.EntityRowListener
 import wtf.mazy.peel.ui.push.PushSubscriptionItem
 import wtf.mazy.peel.ui.push.PushSubscriptionListAdapter
+import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.AppPrefs
 import wtf.mazy.peel.util.LetterIconGenerator
 import wtf.mazy.peel.util.dismissOnDestroyOf
@@ -94,8 +96,13 @@ class NotificationListActivity : EntityListActivity<PushSubscriptionItem>() {
 
     private fun selectDistributor(distributor: String) {
         if (distributor == UnifiedPush.getSavedDistributor(this)) return
-        lifecycleScope.launch {
-            PushBridge.switchDistributor(this@NotificationListActivity, distributor)
+        changePush { PushBridge.switchDistributor(it, distributor) }
+    }
+
+    // Finishes even if the screen is left meanwhile, so no subscription outlives what was turned off.
+    private fun changePush(change: suspend (Context) -> Unit) {
+        App.appScope.launch(Dispatchers.Main.immediate) {
+            change(applicationContext)
             if (isFinishing || isDestroyed) return@launch
             updateDistributorLabel()
             refreshPermissions()
@@ -108,12 +115,7 @@ class NotificationListActivity : EntityListActivity<PushSubscriptionItem>() {
             .setTitle(R.string.push_delivery_local)
             .setMessage(R.string.push_delivery_local_confirm)
             .setPositiveButton(R.string.push_switch_to_local) { _, _ ->
-                lifecycleScope.launch {
-                    PushBridge.reset(this@NotificationListActivity)
-                    if (isFinishing || isDestroyed) return@launch
-                    updateDistributorLabel()
-                    refreshPermissions()
-                }
+                changePush(PushBridge::reset)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -158,12 +160,7 @@ class NotificationListActivity : EntityListActivity<PushSubscriptionItem>() {
             .setMessage(R.string.push_disable_confirm)
             .setPositiveButton(R.string.turn_off) { _, _ ->
                 AppPrefs.setPushEnabled(this, false)
-                lifecycleScope.launch {
-                    PushBridge.reset(this@NotificationListActivity)
-                    if (isFinishing || isDestroyed) return@launch
-                    updateDistributorLabel()
-                    refreshPermissions()
-                }
+                changePush(PushBridge::reset)
             }
             .setNegativeButton(R.string.cancel) { _, _ -> pushSwitch?.isChecked = true }
             .setOnCancelListener { pushSwitch?.isChecked = true }
@@ -267,15 +264,9 @@ class NotificationListActivity : EntityListActivity<PushSubscriptionItem>() {
             .setTitle(item.host)
             .setMessage(R.string.push_subscription_delete_confirm)
             .setPositiveButton(R.string.delete) { _, _ ->
-                lifecycleScope.launch {
-                    PushBridge.resetSite(
-                        this@NotificationListActivity,
-                        item.permission,
-                        item.subscription,
-                    )
-                    if (isFinishing || isDestroyed) return@launch
-                    refreshPermissions()
-                    toast(R.string.push_subscription_deleted, long = true)
+                changePush { context ->
+                    PushBridge.resetSite(context, item.permission, item.subscription)
+                    if (!isFinishing && !isDestroyed) toast(R.string.push_subscription_deleted, long = true)
                 }
             }
             .setNegativeButton(R.string.cancel, null)

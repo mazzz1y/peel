@@ -6,6 +6,8 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.mozilla.geckoview.GeckoResult
@@ -31,8 +33,18 @@ import kotlin.time.Duration.Companion.milliseconds
 
 object PushBridge {
 
-    private val pendingRegistrations =
-        ConcurrentHashMap<String, CompletableDeferred<PushEndpoint?>>()
+    private class PendingRegistration(val contextId: String?) {
+        val endpoint = CompletableDeferred<PushEndpoint?>()
+    }
+
+    private val pendingRegistrations = ConcurrentHashMap<String, PendingRegistration>()
+    private val scopeLocks = ConcurrentHashMap<String, Mutex>()
+
+    // How often each sandbox was cleared, so a registration that began before a clear is dropped.
+    private val clears = ConcurrentHashMap<String, Int>()
+
+    private fun clearsOf(contextId: String?): Int =
+        (clears[contextId.orEmpty()] ?: 0) + (clears[ALL_CONTEXTS] ?: 0)
 
     fun attach(runtime: GeckoRuntime, context: Context) {
         val appContext = context.applicationContext
@@ -49,8 +61,12 @@ object PushBridge {
             override fun onUnsubscribe(scopeUrl: String): GeckoResult<Void> {
                 val result = GeckoResult<Void>()
                 App.appScope.launch(Dispatchers.Main.immediate) {
-                    unsubscribe(appContext, scopeUrl)
-                    result.complete(null)
+                    try {
+                        unsubscribe(appContext, scopeUrl)
+                        result.complete(null)
+                    } catch (e: Exception) {
+                        result.completeExceptionally(e)
+                    }
                 }
                 return result
             }
@@ -75,13 +91,29 @@ object PushBridge {
         DataManager.awaitReady()
         if (!AppPrefs.isPushEnabled(context)) return null
         if (isPrivateScope(scopeUrl) || isEphemeralScope(scopeUrl)) return null
-        getSubscription(context, scopeUrl)?.let { return it }
+        // Two requests at once would each register and leave one the site never hears of.
+        val clearsBefore = clearsOf(scopeContextId(scopeUrl))
+        return scopeLocks.getOrPut(scopeUrl) { Mutex() }.withLock {
+            val existing = getSubscription(context, scopeUrl)
+            if (clearsOf(scopeContextId(scopeUrl)) != clearsBefore) return null
+            existing ?: register(context, scopeUrl, appServerKey, clearsBefore)
+        }
+    }
+
+    private suspend fun register(
+        context: Context,
+        scopeUrl: String,
+        appServerKey: ByteArray?,
+        clearsBefore: Int,
+    ): WebPushSubscription? {
         if (isLocalDelivery(context)) return null
+        val contextId = scopeContextId(scopeUrl)
+        if (clearsOf(contextId) != clearsBefore) return null
 
         val instance = UUID.randomUUID().toString()
         val vapid = appServerKey?.let { encodeKey(it) }
-        val deferred = CompletableDeferred<PushEndpoint?>()
-        pendingRegistrations[instance] = deferred
+        val pending = PendingRegistration(contextId)
+        pendingRegistrations[instance] = pending
         val endpoint = try {
             UnifiedPush.register(
                 context,
@@ -89,7 +121,7 @@ object PushBridge {
                 messageForDistributor = distributorLabel(scopeUrl),
                 vapid = vapid,
             )
-            withTimeoutOrNull(REGISTER_TIMEOUT_MS.milliseconds) { deferred.await() }
+            withTimeoutOrNull(REGISTER_TIMEOUT_MS.milliseconds) { pending.endpoint.await() }
         } finally {
             pendingRegistrations.remove(instance)
         }
@@ -100,12 +132,19 @@ object PushBridge {
 
         val entity = PushSubscriptionEntity(
             instance = instance,
-            contextId = scopeContextId(scopeUrl),
+            contextId = contextId,
             scope = scopeUrl,
             endpoint = endpoint.url,
             appServerKey = vapid,
         )
-        DataManager.upsertPushSubscription(entity)
+        if (!DataManager.upsertPushSubscription(entity)) {
+            UnifiedPush.unregister(context, instance)
+            return null
+        }
+        if (clearsOf(contextId) != clearsBefore) {
+            removeRegistration(context, entity)
+            return null
+        }
         return entity.toWebPushSubscription(context)
     }
 
@@ -166,7 +205,11 @@ object PushBridge {
         contextId: String?,
         matches: (ContentPermission) -> Boolean,
     ) {
+        clears.merge(contextId ?: ALL_CONTEXTS, 1, Int::plus)
         DataManager.awaitReady()
+        pendingRegistrations.values
+            .filter { contextId == null || it.contextId == contextId }
+            .forEach { it.endpoint.complete(null) }
         subscriptionsForContext(contextId).forEach { removeRegistration(context, it) }
         resetMatchingPermissions(context, matches)
     }
@@ -201,6 +244,11 @@ object PushBridge {
         DataManager.awaitReady()
         val subscriptions = DataManager.pushSubscriptions()
         if (subscriptions.isEmpty()) return
+        if (!AppPrefs.isPushEnabled(context)) {
+            // Turning notifications off was cut short.
+            reset(context)
+            return
+        }
         // Null already means "uninstalled": getSavedDistributor resolves against the installed
         // distributors and drops the saved one when its package is gone.
         val saved = withContext(Dispatchers.IO) { UnifiedPush.getSavedDistributor(context) }
@@ -237,7 +285,7 @@ object PushBridge {
 
     fun onNewEndpoint(context: Context, endpoint: PushEndpoint, instance: String) {
         pendingRegistrations[instance]?.let {
-            it.complete(endpoint)
+            it.endpoint.complete(endpoint)
             return
         }
         App.appScope.launch(Dispatchers.Main.immediate) {
@@ -249,7 +297,7 @@ object PushBridge {
             }
             if (endpoint.pubKeySet == null) return@launch
             if (existing.endpoint == endpoint.url) return@launch
-            DataManager.upsertPushSubscription(existing.copy(endpoint = endpoint.url))
+            if (!DataManager.updatePushEndpoint(instance, endpoint.url)) return@launch
             GeckoRuntimeProvider.getRuntime(context)
                 .webPushController
                 .onSubscriptionChanged(existing.scope)
@@ -263,6 +311,7 @@ object PushBridge {
             var scope: String? = null
             try {
                 DataManager.awaitReady()
+                if (!AppPrefs.isPushEnabled(context)) return@launch
                 val entity = DataManager.pushSubscription(instance) ?: return@launch
                 scope = entity.scope
                 GeckoRuntimeProvider.startWindowIfNone(context)
@@ -276,11 +325,11 @@ object PushBridge {
     }
 
     fun onUnregistered(context: Context, instance: String) {
-        pendingRegistrations[instance]?.complete(null)
+        pendingRegistrations[instance]?.endpoint?.complete(null)
         App.appScope.launch(Dispatchers.Main.immediate) {
             DataManager.awaitReady()
             val entity = DataManager.pushSubscription(instance)
-            DataManager.removePushSubscription(instance)
+            if (!DataManager.removePushSubscription(instance)) return@launch
             entity?.let {
                 GeckoRuntimeProvider.getRuntime(context)
                     .webPushController
@@ -290,7 +339,7 @@ object PushBridge {
     }
 
     fun onRegistrationFailed(instance: String) {
-        pendingRegistrations[instance]?.complete(null)
+        pendingRegistrations[instance]?.endpoint?.complete(null)
     }
 
     fun isLocalDelivery(context: Context): Boolean =
@@ -363,6 +412,7 @@ object PushBridge {
     private fun decodeKey(encoded: String): ByteArray =
         Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
 
+    private const val ALL_CONTEXTS = "*"
     private const val ATTRS_SEPARATOR = '^'
     private const val CONTEXT_ID_ATTR = "geckoViewUserContextId="
     private const val GECKO_CONTEXT_PREFIX = "gvctx"

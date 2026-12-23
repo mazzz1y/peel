@@ -31,6 +31,9 @@ class NotificationClickActivity : PeelActivity(), DataRoutingScreen {
             val webApp = webAppUuid?.let {
                 DataManager.ensureWebAppLoaded(it)
                 DataManager.webApp(it)
+            }?.takeIf { app ->
+                // Moved to another sandbox since, it no longer has the session that notified.
+                sandbox == null || DataManager.effectiveSandbox(app).holds(sandbox.contextId)
             }
             val pending = NotificationClickCoordinator.record(webApp?.uuid, sandbox)
             tag?.let {

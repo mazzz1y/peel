@@ -49,6 +49,7 @@ object DataManager {
         data class RemoveProxy(val uuid: String) : Action
 
         data class UpsertPushSubscription(val entity: PushSubscriptionEntity) : Action
+        data class UpdatePushEndpoint(val instance: String, val endpoint: String) : Action
         data class RemovePushSubscription(val instance: String) : Action
 
         data object FactoryReset : Action
@@ -307,6 +308,10 @@ object DataManager {
     suspend fun upsertPushSubscription(entity: PushSubscriptionEntity) =
         submit(Action.UpsertPushSubscription(entity))
 
+    /** Does nothing when the subscription was removed meanwhile. */
+    suspend fun updatePushEndpoint(instance: String, endpoint: String) =
+        submit(Action.UpdatePushEndpoint(instance, endpoint))
+
     suspend fun removePushSubscription(instance: String) =
         submit(Action.RemovePushSubscription(instance))
 
@@ -374,6 +379,12 @@ object DataManager {
 
             is Action.UpsertPushSubscription -> {
                 repository.upsertPushSubscription(action.entity)
+                afterCommit { _pushSubscriptionsChanged.tryEmit(Unit) }
+            }
+
+            is Action.UpdatePushEndpoint -> {
+                val stored = repository.loadPushSubscription(action.instance) ?: return
+                repository.upsertPushSubscription(stored.copy(endpoint = action.endpoint))
                 afterCommit { _pushSubscriptionsChanged.tryEmit(Unit) }
             }
 
