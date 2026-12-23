@@ -4,6 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipChildren="false"
     app:layout_behavior="@string/appbar_scrolling_view_behavior"
     tools:ignore="MergeRootFrame">
 
@@ -50,7 +51,7 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:paddingTop="@dimen/list_card_list_padding_top"
-            android:paddingBottom="@dimen/list_bottom_fade_clearance" />
+            android:paddingBottom="@dimen/list_bottom_search_clearance" />
 
         <TextView
             android:id="@+id/bottomSearchEmptyState"
@@ -69,7 +70,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:paddingTop="@dimen/bottom_line_fade"
             android:paddingBottom="@dimen/bottom_line_rest_clearance"
             android:visibility="gone" />
 
@@ -78,16 +78,17 @@
     <!-- The bottom line of the Bottom search position floats over the list as the page's last
          child: the search bar while it is shown, and the floating action. The line takes the
          navigation bar and the keyboard as its own bottom padding, so it rides the keyboard;
-         its top padding is the bar's fade, which the surface shows with the bar. -->
+         behind it is the bar's fade, which the surface shows with the bar.
+         Neither the line nor the page clips, so the floating action keeps its whole shadow. -->
     <LinearLayout
         android:id="@+id/bottomLine"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
+        android:clipToPadding="false"
         android:gravity="center_vertical|end"
         android:orientation="horizontal"
         android:paddingHorizontal="@dimen/bottom_line_gap"
-        android:paddingTop="@dimen/bottom_line_fade"
         android:paddingBottom="@dimen/bottom_line_gap"
         android:visibility="gone">
 

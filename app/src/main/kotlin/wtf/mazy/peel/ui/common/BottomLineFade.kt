@@ -17,9 +17,9 @@ import kotlin.math.roundToInt
 
 /**
  * Backs a line floating over a list with a fade of the page colour: transparent at the line's
- * top, the page colour [R.dimen.bottom_line_fade] lower, and held there to the line's bottom. The fade is the line's top padding, so the controls stand on the page colour and
- * rows dissolve on their way under them; by the controls nothing of a row is left. The fade
- * shows only with the bar, so its alpha is animatable.
+ * top, the page colour [R.dimen.bottom_line_fade] lower, and held there to the line's bottom.
+ * The fade starts level with the controls, so rows stay clear until they pass behind them and
+ * nothing of a row is left below. The fade shows only with the bar, so its alpha is animatable.
  *
  * The ramp is a smoothstep, not linear: a linear ramp arrives at each end at full slope and
  * stops dead, and the eye sharpens that kink into a line (a Mach band) wherever the ramp is

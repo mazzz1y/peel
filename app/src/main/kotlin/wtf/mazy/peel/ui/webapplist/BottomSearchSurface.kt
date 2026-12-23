@@ -44,7 +44,7 @@ class BottomSearchSurface(
     override val appBarAction = AppBarAction.ADD
 
     override val listBottomClearance: Int
-        get() = if (barShown) fadeClearance else lineClearance
+        get() = if (barShown) searchClearance else lineClearance
 
     override var onActiveChanged: (Boolean) -> Unit = {}
     override var onQueryChanged: (String) -> Unit = {}
@@ -52,7 +52,7 @@ class BottomSearchSurface(
     private val insetsController = WindowCompat.getInsetsController(activity.window, bar)
 
     private val lineClearance = activity.resources.getDimensionPixelSize(R.dimen.list_bottom_line_clearance)
-    private val fadeClearance = activity.resources.getDimensionPixelSize(R.dimen.list_bottom_fade_clearance)
+    private val searchClearance = activity.resources.getDimensionPixelSize(R.dimen.list_bottom_search_clearance)
     private val restClearance = activity.resources.getDimensionPixelSize(R.dimen.bottom_line_rest_clearance)
 
     private var barShown = false
@@ -136,9 +136,9 @@ class BottomSearchSurface(
         val rows = suggestions.rowsHeight
         val clearance =
             if (suggestions.isOffering && rows > 0) {
-                rows + restClearance + (fadeClearance - lineClearance)
+                rows + restClearance
             } else {
-                fadeClearance
+                searchClearance
             }
         resultsList.setBottomClearance(clearance)
     }

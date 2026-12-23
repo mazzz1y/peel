@@ -5,13 +5,13 @@
     <!-- bottom_line_gap + bottom_line_height + bottom_line_gap, so a list's last row can be
          scrolled clear of the line. Keep in step with the two above. -->
     <dimen name="list_bottom_line_clearance">88dp</dimen>
-    <!-- How far above the bottom line's controls its fade of the page colour begins. A
+    <!-- How far below the top of the bottom line's controls its fade reaches the page colour. A
          smoothstep ramp after Napper's list foot, shortened to the user's taste. -->
     <dimen name="bottom_line_fade">36dp</dimen>
-    <!-- list_bottom_line_clearance plus just over half of bottom_line_fade, so a list under the
-         fade scrolls its last row's ink up to where the fade is still light. Keep in step with
-         the two above. -->
-    <dimen name="list_bottom_fade_clearance">108dp</dimen>
+    <!-- Under the search bar a list ends as it starts: the last card rests as far above the bar
+         as the first one does below the app bar. bottom_line_gap + bottom_line_height +
+         list_card_list_padding_top; the card brings its own margin. Keep in step with them. -->
+    <dimen name="list_bottom_search_clearance">78dp</dimen>
     <!-- A row of controls resting above the line's controls, not dissolving under them: the
          controls' height and gap, plus the gap again above their top edge, less the card margin
          the row already carries. 16 + 56 + 16 - 6. -->
