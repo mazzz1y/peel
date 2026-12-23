@@ -7,11 +7,10 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.coroutines.suspendCancellableCoroutine
 import org.mozilla.geckoview.WebExtension
 import wtf.mazy.peel.R
+import wtf.mazy.peel.ui.dialog.awaitConfirmation
 import wtf.mazy.peel.util.withBoldSpan
-import kotlin.coroutines.resume
 
 object ExtensionPermissionPrompt {
 
@@ -51,23 +50,10 @@ object ExtensionPermissionPrompt {
             view.findViewById<TextView>(R.id.noPermissionsText).visibility = View.VISIBLE
         }
 
-        return suspendCancellableCoroutine { cont ->
-            val dialog = MaterialAlertDialogBuilder(activity)
-                .setTitle(title)
-                .setView(view)
-                .setPositiveButton(positiveRes) { _, _ ->
-                    if (!cont.isCompleted) cont.resume(true)
-                }
-                .setNegativeButton(R.string.cancel) { _, _ ->
-                    if (!cont.isCompleted) cont.resume(false)
-                }
-                .setOnCancelListener {
-                    if (!cont.isCompleted) cont.resume(false)
-                }
-                .create()
-            dialog.show()
-            cont.invokeOnCancellation { dialog.dismiss() }
-        }
+        return MaterialAlertDialogBuilder(activity)
+            .setTitle(title)
+            .setView(view)
+            .awaitConfirmation(activity, positiveRes)
     }
 
     private fun populateSection(

@@ -9,6 +9,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,12 +54,12 @@ class ExtensionsActivity : EntityListActivity<WebExtension>() {
         uri ?: return@registerForActivityResult
         lifecycleScope.launch {
             val tempFile = withContext(Dispatchers.IO) {
-                val input = contentResolver.openInputStream(uri) ?: return@withContext null
-                val file = File.createTempFile("extension-", ".xpi", cacheDir)
-                input.use { src ->
-                    file.outputStream().use { dst -> src.copyTo(dst) }
-                }
-                file
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { src ->
+                        File.createTempFile("extension-", ".xpi", cacheDir)
+                            .also { file -> file.outputStream().use { dst -> src.copyTo(dst) } }
+                    }
+                }.getOrNull()
             }
             if (tempFile == null) {
                 Log.w(TAG, "filePicker: could not open $uri")
@@ -138,7 +139,8 @@ class ExtensionsActivity : EntityListActivity<WebExtension>() {
 
     private fun loadInstalledExtensions() {
         lifecycleScope.launch {
-            lastLoadedExtensions = GeckoRuntimeProvider.listUserExtensions(this@ExtensionsActivity)
+            lastLoadedExtensions =
+                GeckoRuntimeProvider.listUserExtensionsOrNull(this@ExtensionsActivity) ?: return@launch
             refreshList()
         }
     }
@@ -180,7 +182,12 @@ class ExtensionsActivity : EntityListActivity<WebExtension>() {
             var updated = 0
             var upToDate = 0
             var failed = 0
-            val extensions = GeckoRuntimeProvider.listUserExtensions(this@ExtensionsActivity)
+            val extensions = GeckoRuntimeProvider.listUserExtensionsOrNull(this@ExtensionsActivity)
+            if (extensions == null) {
+                loader.dismiss()
+                toast(R.string.install_extension_error)
+                return@launch
+            }
             for (ext in extensions) {
                 try {
                     val result = GeckoRuntimeProvider.updateExtension(
@@ -192,6 +199,8 @@ class ExtensionsActivity : EntityListActivity<WebExtension>() {
                     } else {
                         upToDate++
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "updateAllExtensions: ${ext.id} failed", e)
                     failed++
@@ -258,8 +267,12 @@ class ExtensionsActivity : EntityListActivity<WebExtension>() {
     }
 
     private suspend fun proceedWithRecommended(available: List<AmoExtension>) {
-        val installed = GeckoRuntimeProvider.listUserExtensions(this@ExtensionsActivity)
-            .map { it.id }.toSet()
+        val installed = GeckoRuntimeProvider.listUserExtensionsOrNull(this@ExtensionsActivity)
+            ?.mapTo(mutableSetOf()) { it.id }
+        if (installed == null) {
+            toast(R.string.recommended_extensions_error)
+            return
+        }
         val filtered = available.filter { it.guid !in installed }
         if (filtered.isEmpty()) {
             openAmo()

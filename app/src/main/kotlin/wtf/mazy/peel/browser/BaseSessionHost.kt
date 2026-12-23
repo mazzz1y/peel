@@ -422,9 +422,13 @@ abstract class BaseSessionHost :
         ExtensionActionController(
             activity = this,
             ownerUuid = { ownerWebAppUuid },
+            onCloseTab = { runOnUi(::onExtensionTabClose) },
             onExtensionsReady = { _ -> if (browserControls != null) rebuildBrowserControls() },
         )
     }
+
+    /** An extension asked for this window's tab to be closed. */
+    protected open fun onExtensionTabClose() = goBackOrFinish()
 
     protected fun homeAction() {
         ownerWebAppUuid?.let { SessionHostRegistry.finishPopupsOwnedBy(it) }

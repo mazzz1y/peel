@@ -9,7 +9,6 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.WebExtension
-import wtf.mazy.peel.browser.SessionHost
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider
 import wtf.mazy.peel.gecko.SandboxSession
 import wtf.mazy.peel.gecko.SessionHandoff
@@ -18,6 +17,7 @@ import wtf.mazy.peel.util.ForegroundActivityTracker
 class ExtensionActionController(
     private val activity: FragmentActivity,
     private val ownerUuid: () -> String? = { null },
+    private val onCloseTab: () -> Unit,
     private val onExtensionsReady: ((hasExtensions: Boolean) -> Unit)? = null,
 ) {
     data class Entry(
@@ -27,7 +27,9 @@ class ExtensionActionController(
     )
 
     private val overrides = mutableMapOf<String, WebExtension.Action>()
-    private val attachedSessions = mutableListOf<Pair<WebExtension, GeckoSession>>()
+    private class Binding(val extension: WebExtension, val session: GeckoSession, val withActions: Boolean)
+
+    private val bindings = mutableListOf<Binding>()
     private val sessionDelegate = SessionActionDelegate()
     private val sessionTabDelegate = SessionTabBoundDelegate()
     private var liveExtensions: List<WebExtension> = emptyList()
@@ -58,43 +60,56 @@ class ExtensionActionController(
         currentPrivateMode = session.settings.usePrivateMode
         active = this
 
-        bindSessionDelegates(session, managedExtensions.values)
+        bindSessionDelegates(session, managedExtensions.values, withActions = true)
 
         attachJob = activity.lifecycleScope.launch {
-            val extensions = GeckoRuntimeProvider.listUserExtensions(activity)
+            val extensions = GeckoRuntimeProvider.listUserExtensionsOrNull(activity) ?: return@launch
             liveExtensions = extensions
             hasExtensions = extensions.isNotEmpty()
             onExtensionsReady?.invoke(hasExtensions)
             defaults.keys.retainAll(extensions.mapTo(mutableSetOf()) { it.id })
 
-            applyGlobalDelegates(extensions)
+            bindSessionDelegates(session, extensions, withActions = true)
+        }
+    }
 
-            bindSessionDelegates(session, extensions)
+    /**
+     * Lets extensions update and close the tab of one of their own pages. Their buttons and popups
+     * stay with the web app's window, so this controller does not become the active one.
+     */
+    fun attachTabDelegates(session: GeckoSession) {
+        detach()
+        bindSessionDelegates(session, managedExtensions.values, withActions = false)
+        attachJob = activity.lifecycleScope.launch {
+            val extensions = GeckoRuntimeProvider.listUserExtensionsOrNull(activity) ?: return@launch
+            bindSessionDelegates(session, extensions, withActions = false)
         }
     }
 
     private fun bindSessionDelegates(
         session: GeckoSession,
         extensions: Collection<WebExtension>,
+        withActions: Boolean,
     ) {
         val controller = session.webExtensionController
-        val bound = attachedSessions.mapTo(mutableSetOf()) { it.first.id }
+        val bound = bindings.mapTo(mutableSetOf()) { it.extension.id }
         for (ext in extensions) {
             if (!bound.add(ext.id)) continue
-            controller.setActionDelegate(ext, sessionDelegate)
+            if (withActions) controller.setActionDelegate(ext, sessionDelegate)
             controller.setTabDelegate(ext, sessionTabDelegate)
-            attachedSessions += ext to session
+            bindings += Binding(ext, session, withActions)
         }
     }
 
     fun detach() {
         attachJob?.cancel()
         attachJob = null
-        for ((ext, session) in attachedSessions) {
-            session.webExtensionController.setActionDelegate(ext, null)
-            session.webExtensionController.setTabDelegate(ext, null)
+        for (binding in bindings) {
+            val controller = binding.session.webExtensionController
+            if (binding.withActions) controller.setActionDelegate(binding.extension, null)
+            controller.setTabDelegate(binding.extension, null)
         }
-        attachedSessions.clear()
+        bindings.clear()
         overrides.clear()
         liveExtensions = emptyList()
         currentContextId = null
@@ -102,7 +117,7 @@ class ExtensionActionController(
         if (active === this) active = null
     }
 
-    private fun mainSession(): GeckoSession? = attachedSessions.firstOrNull()?.second
+    private fun mainSession(): GeckoSession? = bindings.firstOrNull()?.session
 
     private fun createPopupSession(extension: WebExtension): GeckoResult<GeckoSession> {
         val session = SandboxSession(buildAuxiliarySettings())
@@ -163,7 +178,7 @@ class ExtensionActionController(
             source: WebExtension?,
             targetSession: GeckoSession,
         ): GeckoResult<AllowOrDeny> {
-            (activity as? SessionHost)?.let { host -> host.runOnUi { host.goBackOrFinish() } }
+            onCloseTab()
             return GeckoResult.fromValue(AllowOrDeny.ALLOW)
         }
     }

@@ -5,6 +5,7 @@ import android.os.LocaleList
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -35,6 +36,7 @@ import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.webContentDensityOverride
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
@@ -57,17 +59,7 @@ object GeckoRuntimeProvider {
     @Volatile
     private var runtime: GeckoRuntime? = null
 
-    @Volatile
-    private var themeColorExtension: WebExtension? = null
-
-    @Volatile
-    private var pageBridgeExtension: WebExtension? = null
-
-    @Volatile
-    private var proxyRouterExtension: WebExtension? = null
-
-    @Volatile
-    private var certStoreExtension: WebExtension? = null
+    private val builtInExtensions = ConcurrentHashMap<String, WebExtension>()
 
     private val initStarted = AtomicBoolean(false)
 
@@ -190,8 +182,14 @@ object GeckoRuntimeProvider {
 
     suspend fun updateAllExtensions(context: Context) = withContext(Dispatchers.Main) {
         for (ext in listUserExtensions(context)) {
-            val result = runCatching { updateExtension(context, ext) }
-                .getOrNull()
+            val result = try {
+                updateExtension(context, ext)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "could not update ${ext.id}", e)
+                null
+            }
             if (result != null) extensionUi?.onExtensionInstalled(context, result)
         }
     }
@@ -201,6 +199,16 @@ object GeckoRuntimeProvider {
             .filter { it.id !in BUILT_IN_IDS }
         extensionUi?.onUserExtensionsListed(extensions)
         return extensions
+    }
+
+    /** Null when the engine could not say, which is not the same as having no extensions. */
+    suspend fun listUserExtensionsOrNull(context: Context): List<WebExtension>? = try {
+        listUserExtensions(context)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "could not list extensions", e)
+        null
     }
 
     private fun allowResponse() = WebExtension.PermissionPromptResponse(true, true, false)
@@ -243,6 +251,14 @@ object GeckoRuntimeProvider {
                 return result
             }
 
+            // Peel asks for no optional permissions; without an answer the extension waits forever.
+            override fun onOptionalPrompt(
+                extension: WebExtension,
+                permissions: Array<String>,
+                origins: Array<String>,
+                dataCollectionPermissions: Array<String>,
+            ): GeckoResult<AllowOrDeny> = GeckoResult.fromValue(AllowOrDeny.DENY)
+
             override fun onUpdatePrompt(
                 extension: WebExtension,
                 newPermissions: Array<String>,
@@ -267,56 +283,27 @@ object GeckoRuntimeProvider {
         }
     }
 
-    suspend fun ensureThemeColorExtension(context: Context): WebExtension? {
-        themeColorExtension?.let { return it }
+    suspend fun ensureThemeColorExtension(context: Context): WebExtension? =
+        ensureBuiltIn(context, THEME_COLOR_URI, THEME_COLOR_ID)
+
+    suspend fun ensurePageBridgeExtension(context: Context): WebExtension? =
+        ensureBuiltIn(context, PAGE_BRIDGE_URI, PAGE_BRIDGE_ID)
+
+    suspend fun ensureProxyRouterExtension(context: Context): WebExtension? =
+        ensureBuiltIn(context, PROXY_ROUTER_URI, PROXY_ROUTER_ID)
+
+    suspend fun ensureCertStoreExtension(context: Context): WebExtension? =
+        ensureBuiltIn(context, CERT_STORE_URI, CERT_STORE_ID)
+
+    private suspend fun ensureBuiltIn(context: Context, uri: String, id: String): WebExtension? {
+        builtInExtensions[id]?.let { return it }
         return try {
-            val ext = getRuntime(context).webExtensionController
-                .ensureBuiltIn(THEME_COLOR_URI, THEME_COLOR_ID)
-                .await()
-            Log.d(TAG, "ensureThemeColorExtension: installed id=${ext.id}")
-            themeColorExtension = ext
-            ext
+            getRuntime(context).webExtensionController.ensureBuiltIn(uri, id).await()
+                .also { builtInExtensions[id] = it }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.d(TAG, "ensureThemeColorExtension failed: $e")
-            null
-        }
-    }
-
-    suspend fun ensurePageBridgeExtension(context: Context): WebExtension? {
-        pageBridgeExtension?.let { return it }
-        return try {
-            val ext = getRuntime(context).webExtensionController
-                .ensureBuiltIn(PAGE_BRIDGE_URI, PAGE_BRIDGE_ID)
-                .await()
-            pageBridgeExtension = ext
-            ext
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    suspend fun ensureProxyRouterExtension(context: Context): WebExtension? {
-        proxyRouterExtension?.let { return it }
-        return try {
-            val ext = getRuntime(context).webExtensionController
-                .ensureBuiltIn(PROXY_ROUTER_URI, PROXY_ROUTER_ID)
-                .await()
-            proxyRouterExtension = ext
-            ext
-        } catch (_: Throwable) {
-            null
-        }
-    }
-
-    suspend fun ensureCertStoreExtension(context: Context): WebExtension? {
-        certStoreExtension?.let { return it }
-        return try {
-            val ext = getRuntime(context).webExtensionController
-                .ensureBuiltIn(CERT_STORE_URI, CERT_STORE_ID)
-                .await()
-            certStoreExtension = ext
-            ext
-        } catch (_: Throwable) {
+            Log.w(TAG, "could not install $id", e)
             null
         }
     }
@@ -482,9 +469,9 @@ object GeckoRuntimeProvider {
     }
 
     suspend fun <T> GeckoResult<T>.awaitNullable(): T? = suspendCancellableCoroutine { cont ->
-        then(
-            { value -> cont.resume(value); GeckoResult() },
-            { throwable -> cont.resumeWithException(throwable); GeckoResult<Void>() },
+        accept(
+            { value -> cont.resume(value) },
+            { throwable -> cont.resumeWithException(throwable ?: IllegalStateException("GeckoResult failed")) },
         )
     }
 

@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONException
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -21,7 +22,6 @@ object AmoExtensionsRepository {
         val summary: String,
         val iconUrl: String,
         val downloadUrl: String,
-        val permissions: List<String>,
     )
 
     private const val TAG = "AmoExtensionsRepo"
@@ -88,8 +88,15 @@ object AmoExtensionsRepository {
         }
     }
 
-    private fun parseAmoResponse(json: String): List<AmoExtension> {
-        val results = JSONObject(json).optJSONArray("results") ?: return emptyList()
+    private fun parseAmoResponse(json: String): List<AmoExtension> = try {
+        parseResults(JSONObject(json))
+    } catch (e: JSONException) {
+        Log.w(TAG, "AMO response parse failed", e)
+        emptyList()
+    }
+
+    private fun parseResults(response: JSONObject): List<AmoExtension> {
+        val results = response.optJSONArray("results") ?: return emptyList()
         val list = mutableListOf<AmoExtension>()
         for (i in 0 until results.length()) {
             parseAmoAddon(results.getJSONObject(i))?.let(list::add)
@@ -105,18 +112,7 @@ object AmoExtensionsRepository {
         val currentVersion = obj.optJSONObject("current_version")
         val fileObj = currentVersion?.optJSONObject("file")
         val downloadUrl = fileObj?.optString("url", "")?.takeIf { it.isNotBlank() } ?: return null
-        val permissions = fileObj.optJSONArray("permissions")
-            ?.let { array ->
-                buildList {
-                    for (j in 0 until array.length()) {
-                        val perm = array.getString(j)
-                        if (!perm.startsWith("http") && perm != "<all_urls>") {
-                            add(perm)
-                        }
-                    }
-                }
-            } ?: emptyList()
-        return AmoExtension(guid, name, summary, iconUrl, downloadUrl, permissions)
+        return AmoExtension(guid, name, summary, iconUrl, downloadUrl)
     }
 
     private fun pickLocalized(obj: JSONObject?): String? {

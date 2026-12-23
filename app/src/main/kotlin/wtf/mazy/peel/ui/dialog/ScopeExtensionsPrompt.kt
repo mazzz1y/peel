@@ -5,11 +5,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.coroutines.suspendCancellableCoroutine
 import wtf.mazy.peel.R
-import wtf.mazy.peel.util.dismissOnDestroyOf
 import wtf.mazy.peel.util.withBoldSpan
-import kotlin.coroutines.resume
 
 object ScopeExtensionsPrompt {
 
@@ -33,23 +30,9 @@ object ScopeExtensionsPrompt {
             container.addView(row)
         }
 
-        return suspendCancellableCoroutine { cont ->
-            val dialog = MaterialAlertDialogBuilder(activity)
-                .setTitle(R.string.scope_extensions_title)
-                .setView(view)
-                .setPositiveButton(R.string.add) { _, _ ->
-                    if (!cont.isCompleted) cont.resume(true)
-                }
-                .setNegativeButton(R.string.cancel) { _, _ ->
-                    if (!cont.isCompleted) cont.resume(false)
-                }
-                .setOnCancelListener {
-                    if (!cont.isCompleted) cont.resume(false)
-                }
-                .create()
-                .dismissOnDestroyOf(activity)
-            dialog.show()
-            cont.invokeOnCancellation { dialog.dismiss() }
-        }
+        return MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.scope_extensions_title)
+            .setView(view)
+            .awaitConfirmation(activity, R.string.add)
     }
 }

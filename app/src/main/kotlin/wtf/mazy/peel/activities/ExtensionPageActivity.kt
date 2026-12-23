@@ -24,6 +24,14 @@ class ExtensionPageActivity : SessionPageActivity() {
 
     private var adopted: SessionHandoff.HandedSession? = null
 
+    // A window this page opens belongs in the sandbox its session was made for.
+    override val sessionContextId: String?
+        get() = adopted?.session?.settings?.contextId
+    override val sessionPrivateMode: Boolean
+        get() = adopted?.session?.settings?.usePrivateMode == true
+
+    override fun onExtensionTabClose() = finish()
+
     override fun onSessionHostReady() {
         val key = adoptedSessionKey
         if (key != null) adoptSession(key) else openOptionsPage()
@@ -36,6 +44,7 @@ class ExtensionPageActivity : SessionPageActivity() {
         supportActionBar?.title =
             intent.getStringExtra(ExtensionPageLaunch.EXTRA_TITLE) ?: getString(R.string.extensions)
         connectSession(session)
+        extensionActions.attachTabDelegates(session)
         displaySession(session)
     }
 
@@ -43,8 +52,8 @@ class ExtensionPageActivity : SessionPageActivity() {
         val extensionId = intent.getStringExtra(ExtensionPageLaunch.EXTRA_EXTENSION_ID)
             ?: run { finish(); return }
         lifecycleScope.launch {
-            val extensions = GeckoRuntimeProvider.listUserExtensions(this@ExtensionPageActivity)
-            val ext = extensions.find { it.id == extensionId } ?: run { finish(); return@launch }
+            val extensions = GeckoRuntimeProvider.listUserExtensionsOrNull(this@ExtensionPageActivity)
+            val ext = extensions?.find { it.id == extensionId } ?: run { finish(); return@launch }
             val optionsUrl = ext.metaData.optionsPageUrl ?: run { finish(); return@launch }
             supportActionBar?.title = ext.metaData.name ?: ext.id
             openSession(optionsUrl)
@@ -55,6 +64,7 @@ class ExtensionPageActivity : SessionPageActivity() {
         val session = createSession(effectiveSettings)
         baseUrl = url
         connectSession(session)
+        extensionActions.attachTabDelegates(session)
         GeckoRuntimeProvider.open(session, this)
         val restore = lastSessionState
         if (restore != null) session.restoreState(restore) else session.loadUri(url)
