@@ -24,7 +24,7 @@ data class HistorySnapshot(val entries: List<HistoryEntry>, val currentIndex: In
                     hasUserInteraction = item.optBoolean("hasUserInteraction", true),
                 )
             }
-            return HistorySnapshot(entries, history.optInt("index", 0) - 1)
+            return HistorySnapshot(entries, history.optInt("index", 0) - 1).takeIf { it.currentEntry != null }
         }
     }
 }

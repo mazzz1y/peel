@@ -249,6 +249,9 @@ class PeelNavigationDelegate(
 
     fun onSessionReset() {
         cancelEmptyPage()
+        isInitialLoad = !isContentInitiatedWindow
+        isOnJumpHost = false
+        deniedRedirectOrigin = null
         lastLocation = ""
         loadAttempt.reset()
     }

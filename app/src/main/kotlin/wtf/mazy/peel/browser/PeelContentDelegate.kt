@@ -24,6 +24,12 @@ class PeelContentDelegate(
         fullscreenSession?.exitFullScreen()
     }
 
+    /** Leaves fullscreen at once: a session about to close no longer reports its exit. */
+    fun abandonFullscreen() {
+        exitFullscreen()
+        leaveFullscreen()
+    }
+
     fun setupThemeColorExtension(ext: WebExtension, session: GeckoSession) {
         if (!host.effectiveSettings.dynamicStatusBar) return
         session.webExtensionController.setMessageDelegate(

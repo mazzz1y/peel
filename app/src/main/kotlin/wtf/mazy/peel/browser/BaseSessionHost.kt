@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.text.InputType
+import android.util.Log
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -142,7 +143,9 @@ abstract class BaseSessionHost :
     protected lateinit var downloadHandler: DownloadHandler
     private var pageBridge: PageBridge? = null
     private var bridgedSession: GeckoSession? = null
-    private val pendingPermissionCallbacks = ArrayDeque<(Boolean) -> Unit>()
+    private class PermissionRequest(val permissions: Array<String>, val onResult: (Boolean) -> Unit)
+
+    private val permissionRequests = ArrayDeque<PermissionRequest>()
 
     override var canGoBack: Boolean = false
     override var canGoForward: Boolean = false
@@ -231,9 +234,9 @@ abstract class BaseSessionHost :
         }
 
     protected val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-            val granted = results.isNotEmpty() && results.values.all { it }
-            pendingPermissionCallbacks.removeFirstOrNull()?.invoke(granted)
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            permissionRequests.removeFirstOrNull()?.let { it.onResult(hasPermissions(*it.permissions)) }
+            launchNextPermissionRequest()
         }
 
     override fun runOnUi(action: () -> Unit) = runOnUiThread {
@@ -254,12 +257,22 @@ abstract class BaseSessionHost :
         permissions: Array<String>,
         onResult: (granted: Boolean) -> Unit,
     ) {
-        pendingPermissionCallbacks.addLast(onResult)
-        try {
-            permissionLauncher.launch(permissions)
-        } catch (_: Exception) {
-            pendingPermissionCallbacks.removeLast()
-            onResult(false)
+        permissionRequests.addLast(PermissionRequest(permissions, onResult))
+        if (permissionRequests.size == 1) launchNextPermissionRequest()
+    }
+
+    // One at a time: Android refuses a second request while one is open, and its empty reply
+    // would be taken for the first one's.
+    private fun launchNextPermissionRequest() {
+        while (true) {
+            val request = permissionRequests.firstOrNull() ?: return
+            try {
+                permissionLauncher.launch(request.permissions)
+                return
+            } catch (_: Exception) {
+                permissionRequests.removeFirst()
+                request.onResult(false)
+            }
         }
     }
 
@@ -444,7 +457,8 @@ abstract class BaseSessionHost :
 
     protected fun openTranslateDialog() {
         val session = geckoSession ?: return
-        val state = translationDelegate?.lastTranslationState
+        val delegate = translationDelegate
+        val state = delegate?.lastTranslationState
         val activePair = state?.requestedTranslationPair
         val docLang = state?.detectedLanguages?.docLangTag
         val configuredTarget = if (activePair == null && !docLang.isNullOrBlank() &&
@@ -460,11 +474,15 @@ abstract class BaseSessionHost :
             toCode = activePair?.toLanguage ?: configuredTarget,
             showOriginal = activePair != null,
         )
+        // The page's process can die and its session be replaced while the dialog is open.
+        fun isCurrent() = geckoSession === session && session.isOpen
         TranslateDialog.show(
             activity = this,
             prefill = prefill,
-            onTranslate = { from, to -> translationDelegate?.translateToTarget(session, from, to) },
-            onShowOriginal = { translationDelegate?.restoreOriginal(session) },
+            onTranslate = { from, to ->
+                if (isCurrent()) delegate?.translateToTarget(session, from, to)
+            },
+            onShowOriginal = { if (isCurrent()) delegate?.restoreOriginal(session) },
         )
     }
 
@@ -615,7 +633,7 @@ abstract class BaseSessionHost :
                     policyOrigin = policyOrigin,
                 )
             )
-        }.isSuccess
+        }.onFailure { Log.e("SessionHost", "could not open popup", it) }.isSuccess
         if (!launched) {
             SessionHandoff.take(key)?.session?.close()
             return GeckoResult.fromValue(null)
@@ -861,6 +879,7 @@ abstract class BaseSessionHost :
         bridgedSession = null
         detachPageBridge(closingSession = true)
         pendingBack = null
+        connectionErrorDialog?.dismiss()
         (geckoSession?.progressDelegate as? PeelProgressDelegate)?.release()
         geckoView?.releaseSession()
         geckoSession?.close()
@@ -922,7 +941,9 @@ abstract class BaseSessionHost :
 
     private fun extractUris(intent: Intent?): Array<Uri>? =
         intent?.data?.let { arrayOf(it) }
-            ?: intent?.clipData?.let { clip -> Array(clip.itemCount) { clip.getItemAt(it).uri } }
+            ?: intent?.clipData?.let { clip ->
+                (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }.toTypedArray()
+            }
 
     // GeckoView resolves content:// only through the `_data` column, which document providers no
     // longer fill, so each pick is copied. The copy keeps the picked name, which is what the page

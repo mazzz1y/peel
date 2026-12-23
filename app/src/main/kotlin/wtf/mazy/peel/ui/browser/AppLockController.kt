@@ -20,7 +20,7 @@ class AppLockController(
 
     private var shownAs: String? = null
 
-    private val isLocked: Boolean
+    val isLocked: Boolean
         get() = isProtected() && ownerUuid()?.let(AppLock::isUnlocked) != true
 
     fun onStart() {

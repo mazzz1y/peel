@@ -5,12 +5,12 @@ import org.junit.Test
 
 class StartLoadTest {
 
-    private val first = "https://example.com/a"
-    private val second = "https://example.com/b"
+    private val first = StartLoad.Request("https://example.com/a")
+    private val second = StartLoad.Request("https://example.com/b", fresh = true)
 
     @Test
     fun startLoadTakesTheNewestOfferedAddressOnce() {
-        val cases = listOf<Triple<String, StartLoad.() -> String?, String?>>(
+        val cases = listOf<Triple<String, StartLoad.() -> StartLoad.Request?, StartLoad.Request?>>(
             Triple("nothing offered", { issue() }, null),
             Triple("offered before issue", { offer(first); issue() }, first),
             Triple("newest offer wins", { offer(first); offer(second); issue() }, second),

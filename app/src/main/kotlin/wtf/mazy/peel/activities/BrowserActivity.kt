@@ -130,6 +130,7 @@ class BrowserActivity : BaseSessionHost() {
 
     private var pageLoadHandled = false
     private var pendingSessionRecovery = false
+    private var isShown = false
     private var crashRecoveryCount = 0
     private var mediaPlaybackManager: MediaPlaybackManager? = null
     private var sessionSetupJob: Job? = null
@@ -139,7 +140,6 @@ class BrowserActivity : BaseSessionHost() {
 
     private var cachedSettings: EffectiveSettings? = null
     private var isStartupComplete = false
-    private var lastTranslatorPairs: Map<String, String>? = null
     private var lastTranslatorEnabled: Boolean? = null
 
     private val appLock by lazy {
@@ -222,9 +222,15 @@ class BrowserActivity : BaseSessionHost() {
 
     override fun onStart() {
         super.onStart()
+        isShown = true
         appLock.onStart()
         if (!isStartupComplete) return
         stopBackgroundKeepActive()
+        if (pendingSessionRecovery) {
+            // The lock can have been turned on or off while the window was away.
+            reloadEffectiveSettings()
+            if (!appLock.isLocked) recoverSession()
+        }
         reattachSessionToView()
         if (effectiveSettings.backgroundMediaPlayback) return
         geckoSession?.let { session ->
@@ -263,12 +269,9 @@ class BrowserActivity : BaseSessionHost() {
         cachedSettings = DataManager.effectiveSettings(webApp)
         videoPip.update()
         val enabled = effectiveSettings.translatorEnabled
-        val pairs = effectiveSettings.autoTranslatePairs
-        if (enabled != lastTranslatorEnabled || pairs != lastTranslatorPairs) {
-            val enabledChanged = enabled != lastTranslatorEnabled
+        if (enabled != lastTranslatorEnabled) {
             lastTranslatorEnabled = enabled
-            lastTranslatorPairs = pairs
-            if (enabledChanged && browserControls != null) rebuildBrowserControls()
+            if (browserControls != null) rebuildBrowserControls()
         }
         applyVisualSettings(effectiveSettings)
 
@@ -276,8 +279,23 @@ class BrowserActivity : BaseSessionHost() {
 
         val promptOutcome = appLock.showPromptIfNeeded { systemBarController.resetToTheme() }
         if (promptOutcome == AppLockController.PromptOutcome.UNAVAILABLE) return
+        if (pendingSessionRecovery && promptOutcome == AppLockController.PromptOutcome.NOT_NEEDED) recoverSession()
 
+        startAutoReload()
+    }
+
+    // Not before the first load: its timer would load the page past a proxy that is not ready.
+    private fun startAutoReload() {
+        if (!startLoad.issued || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         autoReloadController.start(effectiveSettings)
+    }
+
+    override fun loadURL(url: String) {
+        if (!startLoad.offer(StartLoad.Request(url))) super.loadURL(url)
+    }
+
+    override fun loadFresh(url: String) {
+        if (!startLoad.offer(StartLoad.Request(url, fresh = true))) super.loadFresh(url)
     }
 
     override fun onPause() {
@@ -298,6 +316,7 @@ class BrowserActivity : BaseSessionHost() {
 
     override fun onStop() {
         super.onStop()
+        isShown = false
         if (isTaskSnapshotProtected) systemBarController.resetToTheme()
         appLock.onStop()
         if (!isStartupComplete) return
@@ -348,7 +367,8 @@ class BrowserActivity : BaseSessionHost() {
         geckoView = null
         if (isFinishing) ContentPermissionStore.requestSweep(applicationContext)
         super.onDestroy()
-        webAppUuid?.let { DataManager.removeTransientWebApp(it) }
+        // A restart after a crash loop comes back to the same one.
+        if (isFinishing) webAppUuid?.let { DataManager.removeTransientWebApp(it) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -361,7 +381,7 @@ class BrowserActivity : BaseSessionHost() {
         val newUuid = intent.webAppUuid() ?: return
 
         if (newUuid == webAppUuid) {
-            sharedUrlFromIntent()?.let { if (!startLoad.offer(it)) loadURL(it) }
+            sharedUrlFromIntent()?.let(::loadURL)
             return
         }
 
@@ -382,6 +402,8 @@ class BrowserActivity : BaseSessionHost() {
 
     private fun applyLoadedWebAppIntent(newUuid: String) {
         if (isFinishing || isDestroyed) return
+        // A newer intent for another web app came in while this one was looked up.
+        if (intent.webAppUuid() != newUuid) return
         if (DataManager.webApp(newUuid) == null) return
         webAppUuid = newUuid
         cachedSettings = DataManager.effectiveSettings(webApp)
@@ -529,14 +551,29 @@ class BrowserActivity : BaseSessionHost() {
     private fun recoverSession() {
         if (isFinishing || isDestroyed) return
         if (appLock.isPromptActive) {
-            pendingSessionRecovery = true
+            deferRecovery()
             return
         }
-        pendingSessionRecovery = false
+        // Android kills background pages for memory; reloading there would only invite the next kill.
+        if (!isShown && !effectiveSettings.backgroundMediaPlayback) {
+            deferRecovery()
+            return
+        }
+        val requested = startLoad.issue()
         val restore = lastSessionState?.takeIf { HistorySnapshot.from(it)?.hasCommittedPage == true }
         val url = lastLoadedUrl.ifBlank { sharedUrlFromIntent() ?: webApp.baseUrl }
         configureSession(effectiveSettings)
+        requested?.let(startLoad::offer)
         launchSessionExtensionsAndLoad(effectiveSettings, url, restore)
+    }
+
+    // The dead session takes no loads, so a link opened meanwhile waits for the new one.
+    private fun deferRecovery() {
+        if (pendingSessionRecovery) return
+        pendingSessionRecovery = true
+        sessionSetupJob?.cancel()
+        if (startLoad.issued) startLoad.reset()
+        autoReloadController.stop()
     }
 
     // AAOS shells (notification shade, HVAC panel) can steal focus and re-show system bars
@@ -563,10 +600,11 @@ class BrowserActivity : BaseSessionHost() {
 
     private fun configureSession(settings: EffectiveSettings) {
         sessionSetupJob?.cancel()
+        pendingSessionRecovery = false
         startLoad.reset()
         translationDelegate?.cancelActive()
         closeFindInPage()
-        (geckoSession?.contentDelegate as? PeelContentDelegate)?.exitFullscreen()
+        (geckoSession?.contentDelegate as? PeelContentDelegate)?.abandonFullscreen()
         mediaPlaybackManager?.release()
         mediaPlaybackManager = null
         closeGeckoSession()
@@ -624,6 +662,7 @@ class BrowserActivity : BaseSessionHost() {
         url: String,
         restore: GeckoSession.SessionState? = null,
     ) {
+        sessionSetupJob?.cancel()
         sessionSetupJob = lifecycleScope.launch {
             if (!prepareEngine(applicationContext, sessionContextId)) {
                 showConnectionError(getString(R.string.proxy_not_ready), url) {
@@ -632,15 +671,15 @@ class BrowserActivity : BaseSessionHost() {
                 return@launch
             }
             geckoSession?.let { attachPageBridge(it) }
+            setupMediaPlayback(settings)
             val offered = startLoad.issue()
             when {
-                offered != null -> loadURL(offered)
+                offered != null -> if (offered.fresh) loadFresh(offered.url) else loadURL(offered.url)
                 restore != null -> geckoSession?.restoreState(restore)
                 else -> loadURL(url)
             }
+            startAutoReload()
             setupThemeColorExtensionIfEnabled()
-            setupMediaPlayback(settings)
-            autoReloadController.start(settings)
         }
     }
 

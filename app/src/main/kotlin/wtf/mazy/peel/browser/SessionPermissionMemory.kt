@@ -56,5 +56,5 @@ class SessionPermissionMemory {
     }
 
     private fun keyFor(origin: String, key: Int): Pair<String, Int>? =
-        WebOrigin.of(origin)?.hostWithoutWww?.let { it to key }
+        WebOrigin.of(origin)?.let { "${it.scheme}://${it.hostWithoutWww}:${it.port}" to key }
 }

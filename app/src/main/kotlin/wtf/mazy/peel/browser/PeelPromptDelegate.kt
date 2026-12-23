@@ -3,6 +3,7 @@ package wtf.mazy.peel.browser
 import android.Manifest
 import android.content.ClipData
 import android.content.Intent
+import android.net.Uri
 import android.provider.MediaStore
 import android.text.SpannableString
 import android.text.Spanned
@@ -34,14 +35,29 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         proxyAuthAttempted.clear()
     }
 
+    // Answered once: the engine can dismiss a prompt whose dialog still has a tap on its way, and
+    // it swaps in a new prompt object when the page changes a list that is open.
+    private class Reply : GeckoResult<GeckoSession.PromptDelegate.PromptResponse>() {
+        private var answered = false
+
+        fun settle(
+            prompt: GeckoSession.PromptDelegate.BasePrompt,
+            response: () -> GeckoSession.PromptDelegate.PromptResponse,
+        ) {
+            if (answered || prompt.isComplete) return
+            answered = true
+            complete(response())
+        }
+    }
+
     private fun GeckoSession.PromptDelegate.BasePrompt.guardEngineDismiss(
         dialog: AlertDialog,
-        result: GeckoResult<GeckoSession.PromptDelegate.PromptResponse>,
+        result: Reply,
     ) {
         this.delegate = object : GeckoSession.PromptDelegate.PromptInstanceDelegate {
             override fun onPromptDismiss(closed: GeckoSession.PromptDelegate.BasePrompt) {
                 dialog.dismiss()
-                if (!closed.isComplete) result.complete(closed.dismiss())
+                result.settle(closed) { closed.dismiss() }
             }
         }
     }
@@ -50,15 +66,15 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.AlertPrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         host.runOnUi {
             val dialog = MaterialAlertDialogBuilder(host.hostContext)
                 .setTitle(prompt.title)
                 .setMessage(prompt.message)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    result.complete(prompt.dismiss())
+                    result.settle(prompt) { prompt.dismiss() }
                 }
-                .setOnCancelListener { result.complete(prompt.dismiss()) }
+                .setOnCancelListener { result.settle(prompt) { prompt.dismiss() } }
                 .show()
             prompt.guardEngineDismiss(dialog, result)
         }
@@ -69,17 +85,17 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.BeforeUnloadPrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         host.runOnUi {
             val dialog = MaterialAlertDialogBuilder(host.hostContext)
                 .setMessage(R.string.beforeunload_message)
                 .setPositiveButton(R.string.beforeunload_leave) { _, _ ->
-                    result.complete(prompt.confirm(AllowOrDeny.ALLOW))
+                    result.settle(prompt) { prompt.confirm(AllowOrDeny.ALLOW) }
                 }
                 .setNegativeButton(R.string.beforeunload_stay) { _, _ ->
-                    result.complete(prompt.confirm(AllowOrDeny.DENY))
+                    result.settle(prompt) { prompt.confirm(AllowOrDeny.DENY) }
                 }
-                .setOnCancelListener { result.complete(prompt.confirm(AllowOrDeny.DENY)) }
+                .setOnCancelListener { result.settle(prompt) { prompt.confirm(AllowOrDeny.DENY) } }
                 .show()
             prompt.guardEngineDismiss(dialog, result)
         }
@@ -90,7 +106,7 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.WebAuthnRelatedOriginPrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         val message =
             if (prompt.isCreate) R.string.passkey_related_origin_create
             else R.string.passkey_related_origin_use
@@ -99,12 +115,12 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
             val dialog = MaterialAlertDialogBuilder(context)
                 .setMessage(context.getString(message, prompt.origin.orEmpty(), prompt.rpId.orEmpty()))
                 .setPositiveButton(R.string.passkey_continue) { _, _ ->
-                    result.complete(prompt.confirm(AllowOrDeny.ALLOW))
+                    result.settle(prompt) { prompt.confirm(AllowOrDeny.ALLOW) }
                 }
                 .setNegativeButton(android.R.string.cancel) { _, _ ->
-                    result.complete(prompt.confirm(AllowOrDeny.DENY))
+                    result.settle(prompt) { prompt.confirm(AllowOrDeny.DENY) }
                 }
-                .setOnCancelListener { result.complete(prompt.confirm(AllowOrDeny.DENY)) }
+                .setOnCancelListener { result.settle(prompt) { prompt.confirm(AllowOrDeny.DENY) } }
                 .show()
             prompt.guardEngineDismiss(dialog, result)
         }
@@ -115,19 +131,19 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.ButtonPrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         host.runOnUi {
             val dialog = MaterialAlertDialogBuilder(host.hostContext)
                 .setTitle(prompt.title)
                 .setMessage(prompt.message)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    result.complete(prompt.confirm(GeckoSession.PromptDelegate.ButtonPrompt.Type.POSITIVE))
+                    result.settle(prompt) { prompt.confirm(GeckoSession.PromptDelegate.ButtonPrompt.Type.POSITIVE) }
                 }
                 .setNegativeButton(android.R.string.cancel) { _, _ ->
-                    result.complete(prompt.confirm(GeckoSession.PromptDelegate.ButtonPrompt.Type.NEGATIVE))
+                    result.settle(prompt) { prompt.confirm(GeckoSession.PromptDelegate.ButtonPrompt.Type.NEGATIVE) }
                 }
                 .setOnCancelListener {
-                    result.complete(prompt.dismiss())
+                    result.settle(prompt) { prompt.dismiss() }
                 }
                 .show()
             prompt.guardEngineDismiss(dialog, result)
@@ -139,14 +155,14 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.TextPrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         host.runOnUi {
             val dialog = host.showTextPromptDialog(
                 title = prompt.title,
                 message = prompt.message,
                 defaultValue = prompt.defaultValue,
-                onResult = { value -> result.complete(prompt.confirm(value)) },
-                onCancel = { result.complete(prompt.dismiss()) },
+                onResult = { value -> result.settle(prompt) { prompt.confirm(value) } },
+                onCancel = { result.settle(prompt) { prompt.dismiss() } },
             )
             prompt.guardEngineDismiss(dialog, result)
         }
@@ -185,12 +201,12 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
             }
         }
 
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         val dialog = host.showHttpAuthDialog(
             onResult = { username, password ->
-                if (!prompt.isComplete) result.complete(prompt.confirm(username, password))
+                result.settle(prompt) { prompt.confirm(username, password) }
             },
-            onCancel = { if (!prompt.isComplete) result.complete(prompt.dismiss()) },
+            onCancel = { result.settle(prompt) { prompt.dismiss() } },
             url = authUri,
         )
         prompt.guardEngineDismiss(dialog, result)
@@ -208,7 +224,7 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.ChoicePrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
 
         val labels = mutableListOf<CharSequence>()
         val choices = mutableListOf<GeckoSession.PromptDelegate.ChoicePrompt.Choice>()
@@ -242,19 +258,18 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         walk(prompt.choices, inGroup = false)
 
         if (choices.isEmpty()) {
-            result.complete(prompt.dismiss())
+            result.settle(prompt) { prompt.dismiss() }
             return result
         }
 
         host.runOnUi {
-            var settled = false
             val labelArray: Array<CharSequence> = labels.toTypedArray()
             val builder = MaterialAlertDialogBuilder(host.hostContext)
                 .setTitle(prompt.title)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setOnDismissListener { if (!settled) result.complete(prompt.dismiss()) }
+                .setOnDismissListener { result.settle(prompt) { prompt.dismiss() } }
 
-            when (prompt.type) {
+            val dialog = when (prompt.type) {
                 GeckoSession.PromptDelegate.ChoicePrompt.Type.MULTIPLE -> {
                     val checked = BooleanArray(choices.size) { i ->
                         enabled[i] && choices[i].selected
@@ -267,9 +282,8 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
                             }
                         }
                         .setPositiveButton(android.R.string.ok) { _, _ ->
-                            settled = true
                             val picked = choices.filterIndexed { i, _ -> checked[i] && enabled[i] }
-                            result.complete(prompt.confirm(picked.toTypedArray()))
+                            result.settle(prompt) { prompt.confirm(picked.toTypedArray()) }
                         }
                         .show()
                 }
@@ -284,13 +298,13 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
                                 if (initial >= 0) dialog.listView.setItemChecked(initial, true)
                                 return@setSingleChoiceItems
                             }
-                            settled = true
-                            result.complete(prompt.confirm(choices[which]))
+                            result.settle(prompt) { prompt.confirm(choices[which]) }
                             dialog.dismiss()
                         }
                         .show()
                 }
             }
+            prompt.guardEngineDismiss(dialog, result)
         }
         return result
     }
@@ -299,7 +313,7 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.DateTimePrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         val type = when (prompt.type) {
             GeckoSession.PromptDelegate.DateTimePrompt.Type.DATE -> DateTimePickerType.DATE
             GeckoSession.PromptDelegate.DateTimePrompt.Type.MONTH -> DateTimePickerType.MONTH
@@ -317,16 +331,16 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
                     max = prompt.maxValue,
                 ),
                 onResult = { value ->
-                    if (!prompt.isComplete) result.complete(prompt.confirm(value))
+                    result.settle(prompt) { prompt.confirm(value) }
                 },
                 onCancel = {
-                    if (!prompt.isComplete) result.complete(prompt.dismiss())
+                    result.settle(prompt) { prompt.dismiss() }
                 },
             )
             prompt.delegate = object : GeckoSession.PromptDelegate.PromptInstanceDelegate {
                 override fun onPromptDismiss(closed: GeckoSession.PromptDelegate.BasePrompt) {
                     picker.dismiss()
-                    if (!closed.isComplete) result.complete(closed.dismiss())
+                    result.settle(closed) { closed.dismiss() }
                 }
             }
         }
@@ -337,10 +351,10 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.SharePrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         prompt.delegate = object : GeckoSession.PromptDelegate.PromptInstanceDelegate {
             override fun onPromptDismiss(closed: GeckoSession.PromptDelegate.BasePrompt) {
-                if (!closed.isComplete) result.complete(closed.dismiss())
+                result.settle(closed) { closed.dismiss() }
             }
         }
         host.runOnUi {
@@ -348,7 +362,7 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
             val text = listOfNotNull(prompt.text, prompt.uri).filter { it.isNotBlank() }.joinToString(" ")
             val title = prompt.title?.takeIf { it.isNotBlank() }
             host.hostContext.shareText(text, title = title, subject = title)
-            result.complete(prompt.confirm(GeckoSession.PromptDelegate.SharePrompt.Result.SUCCESS))
+            result.settle(prompt) { prompt.confirm(GeckoSession.PromptDelegate.SharePrompt.Result.SUCCESS) }
         }
         return result
     }
@@ -357,29 +371,33 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.FilePrompt,
     ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+        val result = Reply()
         val context = host.hostContext
         val mimeTypes = prompt.mimeTypes ?: emptyArray()
         val isMultiple = prompt.type == GeckoSession.PromptDelegate.FilePrompt.Type.MULTIPLE
 
-        host.filePathCallback = { uris ->
+        host.filePathCallback?.invoke(null)
+        val callback: (Array<Uri>?) -> Unit = { uris ->
             if (!prompt.isComplete) {
                 if (!uris.isNullOrEmpty()) {
                     if (isMultiple) {
-                        result.complete(prompt.confirm(context, uris))
+                        result.settle(prompt) { prompt.confirm(context, uris) }
                     } else {
-                        result.complete(prompt.confirm(context, uris.first()))
+                        result.settle(prompt) { prompt.confirm(context, uris.first()) }
                     }
                 } else {
-                    result.complete(prompt.dismiss())
+                    result.settle(prompt) { prompt.dismiss() }
                 }
             }
         }
+        host.filePathCallback = callback
         prompt.delegate = object : GeckoSession.PromptDelegate.PromptInstanceDelegate {
             override fun onPromptDismiss(closed: GeckoSession.PromptDelegate.BasePrompt) {
-                host.filePathCallback = null
-                host.pendingCaptureFile = null
-                if (!closed.isComplete) result.complete(closed.dismiss())
+                if (host.filePathCallback === callback) {
+                    host.filePathCallback = null
+                    host.pendingCaptureFile = null
+                }
+                result.settle(closed) { closed.dismiss() }
             }
         }
 
@@ -404,7 +422,7 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
                     if (!host.launchFilePicker(directIntent)) {
                         host.filePathCallback = null
                         host.pendingCaptureFile = null
-                        if (!prompt.isComplete) result.complete(prompt.dismiss())
+                        result.settle(prompt) { prompt.dismiss() }
                     }
                     return
                 }
@@ -445,13 +463,13 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
             if (!host.launchFilePicker(launchIntent)) {
                 host.filePathCallback = null
                 host.pendingCaptureFile = null
-                if (!prompt.isComplete) result.complete(prompt.dismiss())
+                result.settle(prompt) { prompt.dismiss() }
             }
         }
 
         if (wantsCapture && !hasCameraPermission) {
             host.requestOsPermissions(arrayOf(Manifest.permission.CAMERA)) { granted ->
-                launchWithCapture(granted)
+                if (!prompt.isComplete) launchWithCapture(granted)
             }
         } else {
             launchWithCapture(hasCameraPermission)

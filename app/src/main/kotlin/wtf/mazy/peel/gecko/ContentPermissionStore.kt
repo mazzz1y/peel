@@ -1,6 +1,8 @@
 package wtf.mazy.peel.gecko
 
 import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -36,7 +38,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   `VALUE_PROMPT` for tracking outright.
  */
 object ContentPermissionStore {
-
 
     private val peelOwned = setOf(PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION)
 
@@ -84,16 +85,16 @@ object ContentPermissionStore {
     }
 
     suspend fun all(context: Context): List<ContentPermission> =
-        query(context) { it.allPermissions }
+        orEmpty { query(context) { it.allPermissions } }
 
     suspend fun forOrigin(
         context: Context,
         origin: String,
         contextId: String?,
     ): List<ContentPermission> =
-        query(context) { it.getPermissions(origin, contextId, false) }
+        orEmpty { query(context) { it.getPermissions(origin, contextId, false) } }
 
-    /** The decision stored for [request]'s site and sandbox, or null when it is undecided. */
+    /** The decision stored for [request]'s site and sandbox, null when undecided; throws if unreadable. */
     suspend fun storedDecision(context: Context, request: ContentPermission): Int? =
         query(context) { it.getPermissions(request.uri, request.contextId, request.privateMode) }
             .firstOrNull { it.permission == request.permission }
@@ -104,7 +105,18 @@ object ContentPermissionStore {
         context: Context,
         request: (StorageController) -> GeckoResult<List<ContentPermission>>,
     ): List<ContentPermission> = onStorage(context) { storage ->
-        runCatching { request(storage).awaitNullable() }.getOrNull().orEmpty()
+        request(storage).awaitNullable().orEmpty()
+    }
+
+    private suspend fun orEmpty(
+        lookup: suspend () -> List<ContentPermission>,
+    ): List<ContentPermission> = try {
+        lookup()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "could not read permissions", e)
+        emptyList()
     }
 
     private suspend fun <T> onStorage(
@@ -115,8 +127,15 @@ object ContentPermissionStore {
     }
 
     private suspend fun sweep(context: Context) = sweeping.withLock {
-        neutralize(context, all(context).filter(::isLeftover))
+        try {
+            neutralize(context, query(context) { it.allPermissions }.filter(::isLeftover))
+        } catch (e: Exception) {
+            pending.set(true)
+            throw e
+        }
     }
+
+    private const val TAG = "ContentPermissionStore"
 
     private fun isLeftover(perm: ContentPermission): Boolean =
         perm.value != UNDECIDED &&

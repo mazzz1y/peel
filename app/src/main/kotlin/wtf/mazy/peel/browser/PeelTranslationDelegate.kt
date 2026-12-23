@@ -2,6 +2,7 @@ package wtf.mazy.peel.browser
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -60,7 +61,6 @@ class PeelTranslationDelegate(host: TranslationHost) :
 
     private data class ActiveRequest(
         val pair: PairKey,
-        val isManual: Boolean,
         val ready: CompletableDeferred<Boolean>,
         val job: Job,
     )
@@ -177,7 +177,8 @@ class PeelTranslationDelegate(host: TranslationHost) :
         val pairKey = PairKey.of(fromCode, toCode)
         val ready = CompletableDeferred<Boolean>()
         lateinit var request: ActiveRequest
-        val job = activity.translationScope.launch {
+        // Started once it is on record: a translation refused at once finishes before launch returns.
+        val job = activity.translationScope.launch(start = CoroutineStart.LAZY) {
             try {
                 runTranslate(
                     activity,
@@ -192,8 +193,9 @@ class PeelTranslationDelegate(host: TranslationHost) :
                 if (active === request) active = null
             }
         }
-        request = ActiveRequest(pair = pairKey, isManual = isManual, ready = ready, job = job)
+        request = ActiveRequest(pair = pairKey, ready = ready, job = job)
         active = request
+        job.start()
     }
 
     private suspend fun runTranslate(
@@ -209,7 +211,8 @@ class PeelTranslationDelegate(host: TranslationHost) :
             .downloadModel(true)
             .build()
         val started = runCatching { sessionTranslation.translate(fromCode, toCode, options) }
-        if (started.isFailure) return
+        val translation = started.getOrNull() ?: return
+        translation.accept({}, { ready.complete(false) })
         val loaderJob = activity.translationScope.launch {
             delay(LOADER_DELAY_MS.milliseconds)
             activity.translationLoader.show(R.string.translation_loading)

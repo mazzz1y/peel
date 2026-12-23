@@ -2,16 +2,19 @@ package wtf.mazy.peel.browser
 
 internal class StartLoad {
 
-    private var issued = false
-    private var offered: String? = null
+    data class Request(val url: String, val fresh: Boolean = false)
 
-    fun offer(url: String): Boolean {
+    var issued = false
+        private set
+    private var offered: Request? = null
+
+    fun offer(request: Request): Boolean {
         if (issued) return false
-        offered = url
+        offered = request
         return true
     }
 
-    fun issue(): String? {
+    fun issue(): Request? {
         issued = true
         return offered.also { offered = null }
     }
