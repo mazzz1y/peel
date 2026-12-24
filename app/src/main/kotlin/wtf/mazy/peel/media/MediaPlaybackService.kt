@@ -31,6 +31,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import wtf.mazy.peel.R
+import wtf.mazy.peel.util.webAppUuid
 
 @OptIn(UnstableApi::class)
 class MediaPlaybackService : MediaSessionService() {
@@ -96,8 +97,9 @@ class MediaPlaybackService : MediaSessionService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        // An update that outlived the playback it was for must not bring the service back up.
-        if (generation == NO_OWNER && intent?.action in UPDATES) {
+        // Neither an update that outlived its playback nor Android's own restart, which has no
+        // intent, has anything to play.
+        if (generation == NO_OWNER && intent?.action != ACTION_START) {
             intent?.let(::reclaimStashedBitmap)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
@@ -128,6 +130,8 @@ class MediaPlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // Android reports every Peel window closed, not only the one playing.
+        if (rootIntent?.webAppUuid() != webAppUuid) return
         // Another window may have started playing, with its start still on its way in.
         if (!playing && owner == generation) {
             broadcast(BROADCAST_STOP)
@@ -217,8 +221,7 @@ class MediaPlaybackService : MediaSessionService() {
     }
 
     private fun handleUpdateArtwork(intent: Intent) {
-        val bmp = intent.takeStashedBitmap() ?: return
-        trackArtworkBytes = bmp.toPngBytes()
+        trackArtworkBytes = intent.takeStashedBitmap()?.toPngBytes()
         notifyPlayerChanged()
     }
 
@@ -470,11 +473,6 @@ class MediaPlaybackService : MediaSessionService() {
 
         private const val NO_OWNER = 0
         private val generations = java.util.concurrent.atomic.AtomicInteger(NO_OWNER)
-
-        private val UPDATES = setOf(
-            ACTION_RESUME, ACTION_PAUSE, ACTION_STOP, ACTION_UPDATE_METADATA,
-            ACTION_UPDATE_ACTIONS, ACTION_UPDATE_POSITION, ACTION_UPDATE_ARTWORK,
-        )
 
         /** The generation of the playback the service was last started for. */
         @Volatile

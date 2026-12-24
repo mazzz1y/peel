@@ -230,18 +230,23 @@ class MediaPlaybackManager(
                 putExtra(MediaPlaybackService.EXTRA_TRACK_ARTIST, meta.artist ?: "")
                 putExtra(MediaPlaybackService.EXTRA_TRACK_ALBUM, meta.album ?: "")
             })
-        meta.artwork?.getBitmap(ARTWORK_SIZE)?.accept { bitmap ->
-            if (bitmap != null && metadata === meta && ownsService) {
-                startService(
-                    Intent(context, MediaPlaybackService::class.java).apply {
-                        action = MediaPlaybackService.ACTION_UPDATE_ARTWORK
-                        putExtra(
-                            MediaPlaybackService.EXTRA_BITMAP_ID,
-                            MediaPlaybackService.stashBitmap(bitmap),
-                        )
-                    })
-            }
-        }
+        meta.artwork?.getBitmap(ARTWORK_SIZE)
+            ?.accept({ sendArtwork(meta, it) }, { sendArtwork(meta, null) })
+    }
+
+    // Without a bitmap the previous track's cover goes, rather than stay on this one.
+    private fun sendArtwork(meta: GeckoMediaSession.Metadata, bitmap: Bitmap?) {
+        if (metadata !== meta || !ownsService) return
+        startService(
+            Intent(context, MediaPlaybackService::class.java).apply {
+                action = MediaPlaybackService.ACTION_UPDATE_ARTWORK
+                bitmap?.let {
+                    putExtra(
+                        MediaPlaybackService.EXTRA_BITMAP_ID,
+                        MediaPlaybackService.stashBitmap(it),
+                    )
+                }
+            })
     }
 
     override fun onFeatures(
