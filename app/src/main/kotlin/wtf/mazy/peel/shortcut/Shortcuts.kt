@@ -44,8 +44,7 @@ object Shortcuts {
         val icon = resolveIcon(owner, logoSizeDp, fillBackground, adaptiveIcon)
         val title = resolveTitle("", owner)
 
-        val updated = buildShortcutInfo(context, owner.uuid, title, icon, intent)
-        ShortcutManagerCompat.updateShortcuts(context, listOf(updated))
+        update(context, buildShortcutInfo(context, owner.uuid, title, icon, intent))
     }
 
     /** The adaptive icon as the launcher will crop it. */
@@ -79,12 +78,19 @@ object Shortcuts {
         val scManager = activity.getSystemService(ShortcutManager::class.java)
         val alreadyPinned = scManager.pinnedShortcuts.any { it.id == owner.uuid }
         if (alreadyPinned) {
-            ShortcutManagerCompat.updateShortcuts(activity, listOf(info))
+            update(activity, info)
             activity.toast(R.string.shortcut_already_exists)
         } else {
             ShortcutManagerCompat.requestPinShortcut(activity, info, null)
             ShortcutManagerCompat.updateShortcuts(activity, listOf(info))
         }
+    }
+
+    // Its owner may have been gone for a while, such as until a backup was restored, and an update
+    // alone leaves a disabled shortcut disabled.
+    private fun update(context: Context, info: ShortcutInfoCompat) {
+        ShortcutManagerCompat.enableShortcuts(context, listOf(info))
+        ShortcutManagerCompat.updateShortcuts(context, listOf(info))
     }
 
     private fun resolveTitle(name: String, owner: IconOwner): String =

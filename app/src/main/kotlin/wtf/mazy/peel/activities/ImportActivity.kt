@@ -52,7 +52,7 @@ class ImportActivity : PeelActivity() {
 
         val websites = parsed.backupData.websites
         val icons = parsed.icons
-        val isEmpty = websites.isEmpty()
+        val isEmpty = if (groupShareMode) parsed.backupData.groups.isEmpty() else websites.isEmpty()
         val singleApp = websites.size == 1
 
         val fab = findViewById<FloatingActionButton>(R.id.fab_import)

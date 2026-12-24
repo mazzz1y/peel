@@ -40,10 +40,7 @@ internal class ShortcutIconPrefs(context: Context, ownerUuid: String) {
         private fun prefsName(ownerUuid: String) = "${ownerUuid}_shortcut_icon"
 
         fun clear(ownerUuid: String) {
-            val ctx = App.appContext
-            ctx.getSharedPreferences(prefsName(ownerUuid), Context.MODE_PRIVATE)
-                .edit { clear() }
-            ctx.deleteSharedPreferences(prefsName(ownerUuid))
+            App.appContext.deleteSharedPreferences(prefsName(ownerUuid))
         }
     }
 }

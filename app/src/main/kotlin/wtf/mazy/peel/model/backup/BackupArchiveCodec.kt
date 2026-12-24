@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import kotlinx.serialization.json.Json
 import wtf.mazy.peel.model.BackupData
+import wtf.mazy.peel.model.IconCache
 import wtf.mazy.peel.model.IconOwner
 import wtf.mazy.peel.model.ParsedBackup
 import wtf.mazy.peel.model.UrlRule
@@ -180,7 +181,8 @@ object BackupArchiveCodec {
     // never contains more icon bytes than an import would accept.
     private fun writeIconEntry(zip: ZipOutputStream, iconOwner: IconOwner, budget: Int): Int {
         if (!iconOwner.hasCustomIcon) return 0
-        val bitmap = BitmapFactory.decodeFile(iconOwner.iconFile.absolutePath) ?: return 0
+        val bitmap = BitmapFactory.decodeFile(iconOwner.iconFile.absolutePath)
+            ?.let { IconCache.scaleToFit(it, IconCache.MAX_SOURCE_PX) } ?: return 0
         val encoded = BoundedBackupBuffer(minOf(MAX_ICON_BYTES, budget))
         // Only an icon that will not fit is left out; a failure to write fails the export.
         val bytes = try {

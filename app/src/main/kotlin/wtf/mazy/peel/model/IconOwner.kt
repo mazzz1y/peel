@@ -61,18 +61,22 @@ interface IconOwner {
 }
 
 object IconCache {
+    /** Larger icons are scaled down: a photo at full size would not fit in a backup. */
+    const val MAX_SOURCE_PX = 1024
+
     private val cacheDir by lazy { File(App.appContext.cacheDir, "icons").also { it.mkdirs() } }
 
     fun sourceFile(uuid: String): File = File(App.appContext.filesDir, "icons/$uuid.png")
 
     suspend fun save(uuid: String, bitmap: Bitmap) = withContext(Dispatchers.IO) {
         try {
+            val icon = scaleToFit(bitmap, MAX_SOURCE_PX)
             val file = sourceFile(uuid)
             file.parentFile?.mkdirs()
             val partial = File.createTempFile(uuid, null, file.parentFile)
             try {
                 val written = FileOutputStream(partial).use {
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    icon.compress(Bitmap.CompressFormat.PNG, 100, it)
                 }
                 if (written) partial.renameTo(file)
             } finally {
@@ -129,7 +133,7 @@ object IconCache {
             null
         }
 
-    private fun scaleToFit(bitmap: Bitmap, sizePx: Int): Bitmap {
+    fun scaleToFit(bitmap: Bitmap, sizePx: Int): Bitmap {
         val max = maxOf(bitmap.width, bitmap.height)
         if (max <= sizePx) return bitmap
         val scale = sizePx.toFloat() / max

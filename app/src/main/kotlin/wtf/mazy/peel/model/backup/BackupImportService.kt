@@ -25,11 +25,15 @@ object BackupImportService {
         }
     }
 
+    // Like a full import, the shared ones finish even if the screen goes away: they are many
+    // writes, and stopping between two would leave part of what was chosen.
     suspend fun importShared(
         parsed: ParsedBackup,
         selectedUuids: Set<String>,
         destinationGroupUuid: String?,
-    ): Int = importWebsites(parsed, selectedUuids) { destinationGroupUuid }
+    ): Int = withContext(NonCancellable) {
+        importWebsites(parsed, selectedUuids) { destinationGroupUuid }
+    }
 
     suspend fun importGroupShared(
         parsed: ParsedBackup,
@@ -38,7 +42,16 @@ object BackupImportService {
     ): Int {
         if (parsed.backupData.payloadType != BackupPolicy.PAYLOAD_GROUP_SHARE) return 0
         if (selectedGroupUuids.isEmpty()) return 0
+        return withContext(NonCancellable) {
+            importGroups(parsed, selectedUuids, selectedGroupUuids)
+        }
+    }
 
+    private suspend fun importGroups(
+        parsed: ParsedBackup,
+        selectedUuids: Set<String>,
+        selectedGroupUuids: Set<String>,
+    ): Int {
         val groupUuidMap = mutableMapOf<String, String>()
 
         parsed.backupData.groups.forEach { groupSurrogate ->
@@ -123,6 +136,7 @@ object BackupImportService {
                 return@withContext false
             }
             DataManager.webApps.forEach(DataManager.sideEffects::onShortcutOwnerChanged)
+            DataManager.groups.forEach(DataManager.sideEffects::onShortcutOwnerChanged)
             true
         }
     }
