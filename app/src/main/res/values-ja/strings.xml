@@ -460,7 +460,7 @@
     <string name="setting_global_privacy_control_desc">Sec-GPCヘッダーを送信</string>
     <string name="setting_fingerprinting_protection_desc">Geckoのフィンガープリント防止</string>
     <string name="setting_block_local_network_desc">LANとlocalhostの要求をブロック</string>
-    <string name="setting_block_webrtc_ip_leak_desc">WebRTC ICEからローカルIPを隠す</string>
+    <string name="setting_block_webrtc_ip_leak_desc">WebRTCからローカルIPを隠す</string>
     <string name="setting_block_motion_sensors_desc">サイトはモーション センサーを使用できません</string>
     <string name="setting_always_https_desc">http://をhttps://に変更</string>
     <string name="enable_access_restriction_desc">起動時と復帰時に生体認証かPIN</string>

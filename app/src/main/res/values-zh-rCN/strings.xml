@@ -460,7 +460,7 @@
     <string name="setting_global_privacy_control_desc">发送 Sec-GPC 标头</string>
     <string name="setting_fingerprinting_protection_desc">Gecko 指纹保护</string>
     <string name="setting_block_local_network_desc">阻止 LAN 和 localhost 请求</string>
-    <string name="setting_block_webrtc_ip_leak_desc">对 WebRTC ICE 隐藏本地 IP</string>
+    <string name="setting_block_webrtc_ip_leak_desc">对 WebRTC 隐藏本地 IP</string>
     <string name="setting_block_motion_sensors_desc">网站无法使用移动传感器</string>
     <string name="setting_always_https_desc">将 http:// 升级为 https://</string>
     <string name="enable_access_restriction_desc">打开和返回时需生物识别或 PIN</string>

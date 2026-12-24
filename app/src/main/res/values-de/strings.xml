@@ -475,7 +475,7 @@
     <string name="setting_global_privacy_control_desc">Sendet den Sec-GPC-Header</string>
     <string name="setting_fingerprinting_protection_desc">Gecko-Schutz vor Fingerprinting</string>
     <string name="setting_block_local_network_desc">Blockiert LAN- und localhost-Anfragen</string>
-    <string name="setting_block_webrtc_ip_leak_desc">Verbirgt lokale IPs vor WebRTC ICE</string>
+    <string name="setting_block_webrtc_ip_leak_desc">Verbirgt lokale IPs vor WebRTC</string>
     <string name="setting_block_motion_sensors_desc">Websites können keine Bewegungssensoren verwenden</string>
     <string name="setting_always_https_desc">Ersetzt http:// durch https://</string>
     <string name="enable_access_restriction_desc">Biometrie oder PIN beim Öffnen</string>

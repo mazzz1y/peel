@@ -460,7 +460,7 @@
     <string name="setting_global_privacy_control_desc">Gửi tiêu đề Sec-GPC</string>
     <string name="setting_fingerprinting_protection_desc">Chống dấu vân tay của Gecko</string>
     <string name="setting_block_local_network_desc">Chặn yêu cầu tới LAN và localhost</string>
-    <string name="setting_block_webrtc_ip_leak_desc">Ẩn IP cục bộ khỏi WebRTC ICE</string>
+    <string name="setting_block_webrtc_ip_leak_desc">Ẩn IP cục bộ khỏi WebRTC</string>
     <string name="setting_block_motion_sensors_desc">Trang web không thể dùng cảm biến chuyển động</string>
     <string name="setting_always_https_desc">Chuyển http:// thành https://</string>
     <string name="enable_access_restriction_desc">Sinh trắc học/PIN khi mở và quay lại</string>

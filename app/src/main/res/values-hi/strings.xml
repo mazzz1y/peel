@@ -475,7 +475,7 @@
     <string name="setting_global_privacy_control_desc">Sec-GPC हेडर भेजता है</string>
     <string name="setting_fingerprinting_protection_desc">Gecko फ़िंगरप्रिंटिंग सुरक्षा</string>
     <string name="setting_block_local_network_desc">LAN और localhost को ब्लॉक करे</string>
-    <string name="setting_block_webrtc_ip_leak_desc">WebRTC ICE से स्थानीय IP छिपाए</string>
+    <string name="setting_block_webrtc_ip_leak_desc">WebRTC से स्थानीय IP छिपाए</string>
     <string name="setting_block_motion_sensors_desc">साइटें मोशन सेंसर इस्तेमाल नहीं कर सकतीं</string>
     <string name="setting_always_https_desc">http:// को https:// में बदले</string>
     <string name="enable_access_restriction_desc">खोलने पर बायोमेट्रिक या PIN</string>
