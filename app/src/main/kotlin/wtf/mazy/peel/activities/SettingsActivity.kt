@@ -21,7 +21,9 @@ import wtf.mazy.peel.model.SettingRegistry
 import wtf.mazy.peel.model.SettingSection
 import wtf.mazy.peel.model.WebApp
 import wtf.mazy.peel.model.WebAppSettings
+import wtf.mazy.peel.model.effective
 import wtf.mazy.peel.ui.common.GroupPosition
+import wtf.mazy.peel.ui.common.SavedEdits
 import wtf.mazy.peel.ui.settings.SettingRowFactory
 import wtf.mazy.peel.ui.settings.SettingsAdapter
 import wtf.mazy.peel.ui.settings.SettingsListItem
@@ -34,13 +36,12 @@ class SettingsActivity : ToolbarBaseActivity<GlobalSettingsBinding>() {
     private lateinit var originalSnapshot: WebAppSettings
     private lateinit var section: SettingSection
 
-    private var pendingCertificateConsumer: ((String) -> Unit)? = null
+    private lateinit var savedEdits: SavedEdits<WebApp>
+    private var pickedCertificate: String? = null
 
     private val certificatePickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        val consumer = pendingCertificateConsumer ?: return@registerForActivityResult
-        pendingCertificateConsumer = null
         uri ?: return@registerForActivityResult
         lifecycleScope.launch {
             val text = withContext(Dispatchers.IO) {
@@ -60,8 +61,24 @@ class SettingsActivity : ToolbarBaseActivity<GlobalSettingsBinding>() {
                 toast(reason)
                 return@launch
             }
-            consumer(pem)
+            pickedCertificate = pem
+            addPickedCertificate()
         }
+    }
+
+    override fun onUnlocked() = addPickedCertificate()
+
+    // The screen that opened the file picker may have been recreated since, so it can still be
+    // without its data or its unlock.
+    private fun addPickedCertificate() {
+        if (!::editableSettings.isInitialized || !isUnlocked) return
+        val pem = pickedCertificate ?: return
+        pickedCertificate = null
+        val settings = editableSettings.settings
+        val certificates = settings.trustedCertificates.orEmpty()
+        if (pem in certificates) return
+        settings.trustedCertificates = certificates + pem
+        binding.recyclerSettings.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,27 +88,33 @@ class SettingsActivity : ToolbarBaseActivity<GlobalSettingsBinding>() {
             ?: SettingSection.GLOBAL
         setToolbarTitle(getString(section.displayNameResId))
         whenDataReady {
-            requireUnlock(
-                needed = when (section) {
-                    SettingSection.GLOBAL -> Protection.global
-                    SettingSection.ENGINE -> Protection.anywhere
-                    SettingSection.APPEARANCE -> false
-                },
-            )
             editableSettings =
                 DataManager.globalSettings.let { it.copy(settings = it.settings.deepCopy()) }
             originalSnapshot = editableSettings.settings.deepCopy().apply { sanitize() }
+            savedEdits = SavedEdits(editableSettings.copy(settings = originalSnapshot))
+            requireUnlock(
+                needed = {
+                    when (section) {
+                        SettingSection.GLOBAL -> editableSettings.settings.effective().biometricProtection
+                        SettingSection.ENGINE -> Protection.anywhere
+                        SettingSection.APPEARANCE -> false
+                    }
+                },
+            )
             setupDefaultSettingsUI()
+            addPickedCertificate()
         }
     }
 
     override fun onPause() {
         super.onPause()
         if (!::originalSnapshot.isInitialized) return
-        editableSettings.settings.sanitize()
+        val edited = editableSettings.copy(
+            settings = editableSettings.settings.deepCopy().apply { sanitize() },
+        )
         lifecycleScope.launch {
             withContext(NonCancellable) {
-                DataManager.setGlobalSettings(editableSettings)
+                savedEdits.save(edited) { DataManager.setGlobalSettings(edited, editedFrom = it) }
             }
         }
     }
@@ -119,8 +142,7 @@ class SettingsActivity : ToolbarBaseActivity<GlobalSettingsBinding>() {
             layoutInflater,
             SettingRowFactory.ButtonStrategy.GlobalDefaults,
             lifecycleScope,
-            certificateImporter = { consumer ->
-                pendingCertificateConsumer = consumer
+            certificateImporter = {
                 try {
                     certificatePickerLauncher.launch(CERTIFICATE_MIME_TYPES)
                     pickerOpening()

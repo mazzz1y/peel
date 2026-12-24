@@ -1,10 +1,16 @@
 package wtf.mazy.peel.ui.settings
 
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import android.text.InputType
+import android.view.WindowManager
 import android.widget.LinearLayout
+import androidx.activity.ComponentActivity
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -98,7 +104,7 @@ object SettingDialogs {
         wrapper.addView(passwordLayout)
 
         var committed = false
-        MaterialAlertDialogBuilder(context)
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(titleRes)
             .setView(wrapper)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -114,6 +120,26 @@ object SettingDialogs {
             .setOnDismissListener { if (!committed) onCancel() }
             .show()
         usernameEdit.requestFocus()
+        dialog.closeWithLockedScreen(context)
+    }
+
+    // A dialog is a window of its own: hiding the locked screen under it leaves the password showing.
+    private fun Dialog.closeWithLockedScreen(context: Context) {
+        val activity = context as? ComponentActivity ?: return
+        val observer = object : LifecycleEventObserver {
+            override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+                if (!isShowing) {
+                    source.lifecycle.removeObserver(this)
+                    return
+                }
+                val isProtected =
+                    activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+                if (!isProtected) return
+                window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                if (event == Lifecycle.Event.ON_STOP) dismiss()
+            }
+        }
+        activity.lifecycle.addObserver(observer)
     }
 
     fun showString(

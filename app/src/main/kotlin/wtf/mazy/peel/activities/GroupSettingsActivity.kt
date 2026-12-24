@@ -25,6 +25,7 @@ import wtf.mazy.peel.shortcut.Shortcuts
 import wtf.mazy.peel.ui.IconEditorController
 import wtf.mazy.peel.ui.common.Draft
 import wtf.mazy.peel.ui.common.GroupPosition
+import wtf.mazy.peel.ui.common.SavedEdits
 import wtf.mazy.peel.ui.common.SettingsSurface
 import wtf.mazy.peel.ui.dialog.InputDialogConfig
 import wtf.mazy.peel.ui.dialog.OverridePickerDialog
@@ -43,6 +44,7 @@ class GroupSettingsActivity :
     private var draft: Draft<WebAppGroup>? = null
     private lateinit var iconEditor: IconEditorController
     private lateinit var originalSettingsSnapshot: WebAppSettings
+    private lateinit var savedEdits: SavedEdits<WebAppGroup>
 
     private val imgGroupIcon get() = binding.root.findViewById<ImageView>(R.id.imgGroupIcon)
     private val txtGroupName get() = binding.root.findViewById<TextView>(R.id.txtGroupName)
@@ -71,12 +73,13 @@ class GroupSettingsActivity :
                 return@whenDataReady
             }
 
-            requireUnlock(needed = Protection.of(stored))
+            requireUnlock(needed = { Protection.of(draft?.value ?: stored) })
             val draft = Draft(stored.copy(settings = stored.settings.deepCopy()))
             this.draft = draft
             originalTitle = stored.title
             originalSettingsSnapshot =
                 stored.settings.deepCopy().apply { sanitize(asOverride = true) }
+            savedEdits = SavedEdits(stored.copy(settings = originalSettingsSnapshot))
             txtGroupName.text = stored.title
             sandboxLabel.setText(R.string.group_sandbox)
             switchSandbox.isChecked = stored.isolation.isSandboxed
@@ -98,13 +101,15 @@ class GroupSettingsActivity :
         super.onPause()
         val draft = draft ?: return
         if (draft.value.title.isBlank()) draft.update { it.copy(title = originalTitle) }
-        val group = draft.value
-        group.settings.sanitize(asOverride = true)
+        val group = draft.value.let {
+            it.copy(settings = it.settings.deepCopy().apply { sanitize(asOverride = true) })
+        }
         lifecycleScope.launch {
             withContext(NonCancellable) {
-                val stored = DataManager.replaceGroup(group)
+                savedEdits.save(group) { DataManager.replaceGroup(group, editedFrom = it) }
                 iconEditor.awaitSaved()
-                if (stored) Shortcuts.updatePinnedShortcut(group, this@GroupSettingsActivity)
+                DataManager.group(group.uuid)
+                    ?.let { Shortcuts.updatePinnedShortcut(it, this@GroupSettingsActivity) }
             }
         }
     }
@@ -171,6 +176,7 @@ class GroupSettingsActivity :
                 linearLayoutOverrides,
                 btnAddOverride,
                 ownerProtected,
+                inheritsLock = { Protection.global },
             )
         overrideController.setup()
     }

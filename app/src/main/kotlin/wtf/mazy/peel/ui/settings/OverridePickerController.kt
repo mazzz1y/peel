@@ -13,6 +13,8 @@ import wtf.mazy.peel.model.WebAppSettings
 import wtf.mazy.peel.ui.ProtectionGate
 import wtf.mazy.peel.ui.common.GroupPosition
 import wtf.mazy.peel.ui.dialog.OverridePickerDialog
+import wtf.mazy.peel.util.biometricUnavailableReason
+import wtf.mazy.peel.util.toast
 
 class OverridePickerController(
     private val activity: AppCompatActivity,
@@ -20,6 +22,7 @@ class OverridePickerController(
     private val container: LinearLayout,
     private val addButton: View,
     private val ownerProtected: Boolean,
+    private val inheritsLock: () -> Boolean,
 ) : OverridePickerDialog.OnSettingSelectedListener {
 
     private var viewFactory = createViewFactory()
@@ -44,6 +47,7 @@ class OverridePickerController(
     }
 
     private fun addOverride(setting: SettingDefinition) {
+        if (setting.locks && Protection.global && refusedWithoutUnlock()) return
         val globalSettings = DataManager.globalSettings.settings
         setting.allFields.forEach { field ->
             settings.setValue(field.key, globalSettings.getValue(field.key))
@@ -63,6 +67,8 @@ class OverridePickerController(
         SettingRowFactory(
             activity.layoutInflater,
             SettingRowFactory.ButtonStrategy.Override { setting, row ->
+                val unlocked = settings.isBiometricProtection == false
+                if (setting.locks && unlocked && inheritsLock() && refusedWithoutUnlock()) return@Override
                 removeOverride(setting.key)
                 val rippleDuration =
                     activity.resources.getInteger(android.R.integer.config_shortAnimTime).toLong()
@@ -70,6 +76,16 @@ class OverridePickerController(
             },
             activity.lifecycleScope,
         )
+
+    private val SettingDefinition.locks: Boolean
+        get() = key == WebAppSettings::isBiometricProtection.name
+
+    // Without a way to unlock, not even this screen would open again to switch it off.
+    private fun refusedWithoutUnlock(): Boolean {
+        val reason = activity.biometricUnavailableReason() ?: return false
+        activity.toast(reason, long = true)
+        return true
+    }
 
     private fun refreshList() {
         val allOverriddenKeys = settings.overriddenKeys

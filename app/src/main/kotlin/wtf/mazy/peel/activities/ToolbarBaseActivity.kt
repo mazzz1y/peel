@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
@@ -70,7 +71,7 @@ abstract class ToolbarBaseActivity<VB : ViewBinding> : PeelActivity() {
         }
     }
 
-    private var unlockNeeded = false
+    private var unlockNeeded: (() -> Boolean)? = null
     private var unlockedAlready = false
     private var asking = false
     private var pickerOpen = false
@@ -82,29 +83,58 @@ abstract class ToolbarBaseActivity<VB : ViewBinding> : PeelActivity() {
     }
 
     // Like a protected web app's lock, the pass ends when the screen is left, which turning the
-    // screen off also does.
-    protected fun requireUnlock(needed: Boolean, unlocked: Boolean = false) {
+    // screen off also does. [needed] is asked again on return: the lock can be switched on here.
+    protected fun requireUnlock(needed: () -> Boolean, unlocked: Boolean = false) {
         unlockNeeded = needed
         unlockedAlready = unlocked
-        if (needed) hideFromRecents()
+        if (needed()) hideFromRecents()
         askIfLocked()
     }
 
     private fun askIfLocked() {
+        val needed = unlockNeeded ?: return
         val gate: UnlockPass by viewModels()
         if (gate.passed || asking) return
-        asking = true
         baseBinding.root.visibility = View.INVISIBLE
+        // The prompt never answers when asked for out of sight; coming back asks.
+        if (supportFragmentManager.isStateSaved) return
+        asking = true
         val deny = {
             asking = false
             finish()
         }
-        ProtectionGate.require(this, unlockNeeded, unlockedAlready, onDenied = deny) {
+        val isProtected = needed()
+        ProtectionGate.require(this, isProtected, unlockedAlready, onDenied = deny) {
             asking = false
             gate.passed = true
+            gate.proven = isProtected && !unlockedAlready
             baseBinding.root.visibility = View.VISIBLE
+            onUnlocked()
         }
     }
+
+    protected val isUnlocked: Boolean
+        get() {
+            val gate: UnlockPass by viewModels()
+            return gate.passed
+        }
+
+    /**
+     * For a lock that was switched on elsewhere after this screen was shown: true when the user has
+     * unlocked it, otherwise the screen asks again and [onUnlocked] follows.
+     */
+    protected fun confirmStillUnlocked(): Boolean {
+        if (unlockNeeded?.invoke() != true) return true
+        val gate: UnlockPass by viewModels()
+        if (gate.passed && (gate.proven || unlockedAlready)) return true
+        // Out of sight no prompt can show; coming back asks.
+        if (asking || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return false
+        gate.passed = false
+        askIfLocked()
+        return gate.passed
+    }
+
+    protected open fun onUnlocked() = Unit
 
     // Recents' own switch only exists from 13; the secure flag also keeps screenshots out.
     private fun hideFromRecents() {
@@ -117,22 +147,29 @@ abstract class ToolbarBaseActivity<VB : ViewBinding> : PeelActivity() {
         pickerOpen = false
     }
 
+    override fun onPause() {
+        super.onPause()
+        if (unlockNeeded?.invoke() == true) hideFromRecents()
+    }
+
     override fun onStart() {
         super.onStart()
-        if (unlockNeeded && !isChangingConfigurations && !pickerOpen) askIfLocked()
+        if (!isChangingConfigurations && !pickerOpen) askIfLocked()
     }
 
     override fun onStop() {
         super.onStop()
-        if (!unlockNeeded || isChangingConfigurations || asking || pickerOpen) return
+        val needed = unlockNeeded ?: return
+        if (isChangingConfigurations || asking || pickerOpen) return
         val gate: UnlockPass by viewModels()
         gate.passed = false
         unlockedAlready = false
-        baseBinding.root.visibility = View.INVISIBLE
+        if (needed()) baseBinding.root.visibility = View.INVISIBLE
     }
 
     class UnlockPass : ViewModel() {
         var passed = false
+        var proven = false
     }
 
     fun setToolbarTitle(title: String) {

@@ -37,6 +37,7 @@ import wtf.mazy.peel.ui.bindDropdown
 import wtf.mazy.peel.ui.common.Draft
 import wtf.mazy.peel.ui.common.GroupPosition
 import wtf.mazy.peel.ui.common.LoadingDialogController
+import wtf.mazy.peel.ui.common.SavedEdits
 import wtf.mazy.peel.ui.common.SettingsSurface
 import wtf.mazy.peel.ui.dialog.InputDialogConfig
 import wtf.mazy.peel.ui.dialog.OverridePickerDialog
@@ -66,6 +67,7 @@ class WebAppSettingsActivity :
     private var activeFetcher: HeadlessFetcher? = null
     private var fetchGeneration: Int = 0
     private lateinit var originalSettingsSnapshot: WebAppSettings
+    private lateinit var savedEdits: SavedEdits<WebApp>
 
     private val imgWebAppIcon get() = binding.root.findViewById<ImageView>(R.id.imgWebAppIcon)
     private val txtWebAppName get() = binding.root.findViewById<TextView>(R.id.txtWebAppName)
@@ -97,13 +99,18 @@ class WebAppSettingsActivity :
                 return@whenDataReady
             }
             requireUnlock(
-                needed = Protection.of(stored),
+                needed = {
+                    // As edited here, or as locked elsewhere meanwhile.
+                    Protection.of(draft?.value ?: stored) ||
+                            DataManager.webApp(stored.uuid)?.let(Protection::of) == true
+                },
                 unlocked = AppLock.isUnlocked(stored.uuid),
             )
             val draft = Draft(stored.copy(settings = stored.settings.deepCopy()))
             this.draft = draft
             originalSettingsSnapshot =
                 stored.settings.deepCopy().apply { sanitize(asOverride = true) }
+            savedEdits = SavedEdits(stored.copy(settings = originalSettingsSnapshot))
             txtWebAppName.text = stored.title
             textBaseUrl.text = prettyBaseUrl(stored.baseUrl)
             sandboxLabel.setText(R.string.enable_sandbox)
@@ -121,27 +128,53 @@ class WebAppSettingsActivity :
 
             iconEditor.refreshIcon()
 
-            if (intent.getBooleanExtra(Const.INTENT_AUTO_FETCH, false)) {
-                binding.root.post {
-                    if (!isDestroyed && !isFinishing) fetchIconAndName(draft)
-                }
-            }
+            autoFetch()
 
             setupScrollInsets(binding.scrollView)
+        }
+    }
+
+    override fun onUnlocked() {
+        val draft = draft
+        if (fetchAwaitsUnlock && draft != null) {
+            fetchAwaitsUnlock = false
+            fetchIconAndName(draft)
+        } else {
+            autoFetch()
+        }
+    }
+
+    private var fetchAwaitsUnlock = false
+
+    private var autoFetched = false
+
+    private fun autoFetch() {
+        val draft = draft ?: return
+        if (autoFetched || !isUnlocked || !intent.getBooleanExtra(Const.INTENT_AUTO_FETCH, false)) return
+        autoFetched = true
+        binding.root.post {
+            if (!isDestroyed && !isFinishing && !fetchDialog.isShowing) fetchIconAndName(draft)
         }
     }
 
     override fun onPause() {
         super.onPause()
         val webApp = draft?.value ?: return
-        webApp.settings.sanitize(asOverride = true)
         lifecycleScope.launch {
             withContext(NonCancellable) {
-                val stored = DataManager.replaceWebApp(webApp)
+                save(webApp)
                 iconEditor.awaitSaved()
-                if (stored) Shortcuts.updatePinnedShortcut(webApp, this@WebAppSettingsActivity)
+                DataManager.webApp(webApp.uuid)
+                    ?.let { Shortcuts.updatePinnedShortcut(it, this@WebAppSettingsActivity) }
             }
         }
+    }
+
+    private suspend fun save(webApp: WebApp): Boolean {
+        val edited = webApp.copy(
+            settings = webApp.settings.deepCopy().apply { sanitize(asOverride = true) },
+        )
+        return savedEdits.save(edited) { DataManager.replaceWebApp(edited, editedFrom = it) }
     }
 
     override fun onDestroy() {
@@ -249,6 +282,7 @@ class WebAppSettingsActivity :
 
     private fun cancelActiveFetch() {
         fetchGeneration += 1
+        fetchAwaitsUnlock = false
         activeFetcher?.cancel()
         activeFetcher = null
     }
@@ -268,17 +302,35 @@ class WebAppSettingsActivity :
         fetchGeneration += 1
         val generation = fetchGeneration
 
-        val sandbox = DataManager.effectiveSandbox(webApp)
-        val contextId = sandbox.contextId
-        val usePrivateMode = sandbox is EffectiveSandbox.Private
+        // Fetched as stored: routes come from there, so a proxy chosen just now has to be saved
+        // first, and what was changed elsewhere meanwhile counts too.
+        lifecycleScope.launch {
+            val stored = if (save(webApp)) DataManager.webApp(webApp.uuid) else null
+            if (generation != fetchGeneration) return@launch
+            if (stored == null) {
+                handleFetchResult(draft, FetchResult.EMPTY, generation)
+                return@launch
+            }
+            if (!confirmStillUnlocked()) {
+                cancelActiveFetch()
+                fetchDialog.dismiss()
+                fetchAwaitsUnlock = true
+                return@launch
+            }
+            if (generation != fetchGeneration) return@launch
+            activeFetcher = createFetcher(stored, draft, generation).also { it.start() }
+        }
+    }
 
-        val fetcher = HeadlessFetcher(
+    private fun createFetcher(stored: WebApp, draft: Draft<WebApp>, generation: Int): HeadlessFetcher {
+        val sandbox = DataManager.effectiveSandbox(stored)
+        return HeadlessFetcher(
             activity = this,
             scope = lifecycleScope,
-            url = url,
-            settings = DataManager.effectiveSettings(webApp),
-            contextId = contextId,
-            usePrivateMode = usePrivateMode,
+            url = stored.baseUrl.trim(),
+            settings = DataManager.effectiveSettings(stored),
+            contextId = sandbox.contextId,
+            usePrivateMode = sandbox is EffectiveSandbox.Private,
             onProgress = { text ->
                 runOnUiThread {
                     if (generation == fetchGeneration) fetchDialog.setMessage(text)
@@ -288,8 +340,6 @@ class WebAppSettingsActivity :
                 runOnUiThread { handleFetchResult(draft, result, generation) }
             },
         )
-        activeFetcher = fetcher
-        fetcher.start()
     }
 
     private fun handleFetchResult(
@@ -457,6 +507,9 @@ class WebAppSettingsActivity :
                 linearLayoutOverrides,
                 btnAddOverride,
                 ownerProtected,
+                inheritsLock = {
+                    draft?.value?.let { Protection.of(it.copy(settings = WebAppSettings())) } == true
+                },
             )
         overrideController.setup()
     }

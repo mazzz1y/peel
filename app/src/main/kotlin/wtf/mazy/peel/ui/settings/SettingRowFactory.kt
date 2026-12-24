@@ -31,12 +31,14 @@ import wtf.mazy.peel.ui.bindDropdown
 import wtf.mazy.peel.ui.common.GroupPosition
 import wtf.mazy.peel.ui.common.SettingsSurface
 import wtf.mazy.peel.util.CertificatePem
+import wtf.mazy.peel.util.biometricUnavailableReason
+import wtf.mazy.peel.util.toast
 
 class SettingRowFactory(
     private val inflater: LayoutInflater,
     private val buttonStrategy: ButtonStrategy,
     private val coroutineScope: CoroutineScope,
-    private val certificateImporter: (((String) -> Unit) -> Unit)? = null,
+    private val certificateImporter: (() -> Unit)? = null,
 ) {
 
     private val activity: Activity get() = inflater.context as Activity
@@ -127,9 +129,18 @@ class SettingRowFactory(
         bindLabel(view, setting)
         switch.isChecked = settings.getValue(setting.key) as? Boolean ?: false
 
-        val switchListener = { _: CompoundButton?, isChecked: Boolean ->
-            settings.setValue(setting.key, isChecked)
-            updateUndoVisibility(btnUndo, setting, settings)
+        val switchListener = { button: CompoundButton?, isChecked: Boolean ->
+            // Without a way to unlock, not even this screen would open again to switch it off.
+            val refused = if (isChecked && setting.key == WebAppSettings::isBiometricProtection.name) {
+                activity.biometricUnavailableReason()
+            } else null
+            if (refused != null) {
+                activity.toast(refused, long = true)
+                button?.isChecked = false
+            } else {
+                settings.setValue(setting.key, isChecked)
+                updateUndoVisibility(btnUndo, setting, settings)
+            }
         }
 
         configureButtons(view, btnRemove, btnUndo, setting, settings) {
@@ -697,7 +708,7 @@ class SettingRowFactory(
                     }
 
                 SettingDefinition.StringListSetting.EntryKind.CERTIFICATE ->
-                    certificateImporter?.invoke(::addEntry)
+                    certificateImporter?.invoke()
             }
         }
     }

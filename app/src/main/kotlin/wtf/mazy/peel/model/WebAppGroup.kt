@@ -17,6 +17,13 @@ data class WebAppGroup(
     override fun withIsolation(isolation: Isolation<ProxyRoute>): WebAppGroup =
         copy(isolation = isolation)
 
+    /** This group with the edits that turned [from] into [to], leaving everything else alone. */
+    fun withChanges(from: WebAppGroup, to: WebAppGroup): WebAppGroup = copy(
+        title = if (to.title != from.title) to.title else title,
+        isolation = Isolation.withChanges(isolation, from.isolation, to.isolation),
+        settings = settings.withChanges(from.settings, to.settings),
+    )
+
     val contentFingerprint: Int
         get() = Objects.hash(title, isolation)
 }

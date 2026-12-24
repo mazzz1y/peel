@@ -262,7 +262,7 @@ sealed class SettingDefinition(
 
         override fun sanitize(settings: WebAppSettings, asOverride: Boolean) {
             if (!settings.isEnabled()) {
-                if (asOverride) settings.clear(primaryField, mapField) else settings.clear(mapField)
+                settings.clear(mapField)
                 return
             }
             @Suppress("UNCHECKED_CAST")

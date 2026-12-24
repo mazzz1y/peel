@@ -30,17 +30,17 @@ object DataManager {
         data class EnsureWebAppLoaded(val uuid: String, val forceReload: Boolean) : Action
         data object ReloadAll : Action
         data object PersistGlobalSettings : Action
-        data class SetGlobalSettings(val value: WebApp) : Action
+        data class SetGlobalSettings(val value: WebApp, val editedFrom: WebApp) : Action
 
         data class AddWebApp(val webApp: WebApp, val appendOrder: Boolean) : Action
         data class RemoveWebApp(val uuid: String) : Action
-        data class ReplaceWebApp(val webApp: WebApp) : Action
+        data class ReplaceWebApp(val webApp: WebApp, val editedFrom: WebApp) : Action
         class UpdateWebAppSettings(val uuid: String, val change: (WebAppSettings) -> Unit) : Action
         data class MoveWebAppsToGroup(val uuids: List<String>, val groupUuid: String?) : Action
         data class ReorderWebApps(val orderedUuids: List<String>) : Action
 
         data class AddGroup(val group: WebAppGroup, val appendOrder: Boolean) : Action
-        data class ReplaceGroup(val group: WebAppGroup) : Action
+        data class ReplaceGroup(val group: WebAppGroup, val editedFrom: WebAppGroup) : Action
         data class RemoveGroup(val group: WebAppGroup, val ungroupApps: Boolean) : Action
         data class ReorderGroups(val orderedUuids: List<String>) : Action
 
@@ -271,7 +271,10 @@ object DataManager {
 
     suspend fun persistGlobalSettings() = submit(Action.PersistGlobalSettings)
 
-    suspend fun setGlobalSettings(value: WebApp) = submit(Action.SetGlobalSettings(value.withOwnSettings()))
+    // [editedFrom] is what the edit started from: only what differs is written, so a change made
+    // elsewhere meanwhile, such as a permission granted in the web app, is kept.
+    suspend fun setGlobalSettings(value: WebApp, editedFrom: WebApp) =
+        submit(Action.SetGlobalSettings(value.withOwnSettings(), editedFrom.withOwnSettings()))
 
     suspend fun addWebApp(webApp: WebApp, appendOrder: Boolean = false) =
         submit(Action.AddWebApp(webApp.withOwnSettings(), appendOrder))
@@ -282,7 +285,10 @@ object DataManager {
         uuids.forEach { removeWebApp(it) }
     }
 
-    suspend fun replaceWebApp(webApp: WebApp) = submit(Action.ReplaceWebApp(webApp.withOwnSettings()))
+    /** False also when the web app is gone. */
+    suspend fun replaceWebApp(webApp: WebApp, editedFrom: WebApp): Boolean =
+        submit(Action.ReplaceWebApp(webApp.withOwnSettings(), editedFrom.withOwnSettings())) &&
+                webApp(webApp.uuid) != null
 
     /** Changes the stored settings in place, so edits made at the same time all survive. */
     suspend fun updateWebAppSettings(uuid: String, change: (WebAppSettings) -> Unit) =
@@ -297,7 +303,10 @@ object DataManager {
     suspend fun addGroup(group: WebAppGroup, appendOrder: Boolean = false) =
         submit(Action.AddGroup(group.withOwnSettings(), appendOrder))
 
-    suspend fun replaceGroup(group: WebAppGroup) = submit(Action.ReplaceGroup(group.withOwnSettings()))
+    /** False also when the group is gone. */
+    suspend fun replaceGroup(group: WebAppGroup, editedFrom: WebAppGroup): Boolean =
+        submit(Action.ReplaceGroup(group.withOwnSettings(), editedFrom.withOwnSettings())) &&
+                group(group.uuid) != null
 
     suspend fun removeGroup(group: WebAppGroup, ungroupApps: Boolean) =
         submit(Action.RemoveGroup(group, ungroupApps))
@@ -363,8 +372,12 @@ object DataManager {
                 repository.persistGlobalSettings(working.globalSettings)
 
             is Action.SetGlobalSettings -> {
-                repository.persistGlobalSettings(action.value)
-                publish(working.copy(globalSettings = action.value))
+                val globalSettings = action.value.copy(
+                    settings = working.globalSettings.settings
+                        .withChanges(action.editedFrom.settings, action.value.settings),
+                )
+                repository.persistGlobalSettings(globalSettings)
+                publish(working.copy(globalSettings = globalSettings))
             }
 
             is Action.AddWebApp -> handleAddWebApp(action)
@@ -460,10 +473,11 @@ object DataManager {
         if (action.webApp.uuid == Const.GLOBAL_WEBAPP_UUID) return
         val current = working
         val stored = current.webApps.find { it.uuid == action.webApp.uuid } ?: return
-        val requestedGroup = action.webApp.groupUuid
+        val edited = stored.withChanges(action.editedFrom, action.webApp)
+        val requestedGroup = edited.groupUuid
         val groupUuid =
             if (requestedGroup == null || current.hasGroup(requestedGroup)) requestedGroup else stored.groupUuid
-        val replacement = action.webApp
+        val replacement = edited
             .copy(groupUuid = groupUuid)
             .withExistingProxy(current.proxyUuids)
         val webApp = if (replacement.groupUuid == stored.groupUuid) {
@@ -512,8 +526,7 @@ object DataManager {
     private fun handleReplaceGroup(action: Action.ReplaceGroup) {
         val current = working
         val stored = current.groups.find { it.uuid == action.group.uuid } ?: return
-        val group = action.group
-            .copy(order = stored.order)
+        val group = stored.withChanges(action.editedFrom, action.group)
             .withExistingProxy(current.proxyUuids)
         repository.upsertGroup(group)
         publish(current.copy(groups = current.groups.replacingOrAppending(group) { it.uuid }))

@@ -145,6 +145,12 @@ data class WebAppSettings(
         SettingRegistry.all.forEach { it.sanitize(this, asOverride) }
     }
 
+    /** These settings with the changes that turned [from] into [to], leaving every other one alone. */
+    fun withChanges(from: WebAppSettings, to: WebAppSettings): WebAppSettings =
+        deepCopy().also { merged ->
+            ApplyTimingRegistry.changedKeys(from, to).forEach { merged.setValue(it, to.getValue(it)) }
+        }
+
     fun deepCopy() = copy(
         customGeckoPrefs = customGeckoPrefs?.toMap(),
         autoTranslatePairs = autoTranslatePairs?.toMap(),
