@@ -1,0 +1,9 @@
+- Keep a fullscreen video playing in a small window with background playback on
+- Add "Disable WebRTC" setting
+- Fix sites' background requests bypassing the sandbox proxy
+- Send the saved password only to the web app's own site
+- Close app lock gaps in settings
+- Fix downloads running at the same time and their notifications
+- Fix permission requests and page dialogs
+- Fix extensions not closing their own pages
+- Other fixes and improvements
