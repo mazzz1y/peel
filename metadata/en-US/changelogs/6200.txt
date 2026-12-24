@@ -6,4 +6,5 @@
 - Fix downloads running at the same time and their notifications
 - Fix permission requests and page dialogs
 - Fix extensions not closing their own pages
+- Update GeckoView to 162.0.20261218144139
 - Other fixes and improvements
