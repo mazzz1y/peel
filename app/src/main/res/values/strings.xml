@@ -288,6 +288,7 @@
     <string name="setting_fingerprinting_protection">Fingerprinting protection</string>
     <string name="setting_block_local_network">Block local network access</string>
     <string name="setting_block_webrtc_ip_leak">Prevent WebRTC IP leaks</string>
+    <string name="setting_disable_webrtc">Disable WebRTC</string>
     <string name="setting_block_motion_sensors">Block motion sensors</string>
     <string name="setting_always_https">HTTPS only</string>
     <string name="setting_basic_auth">HTTP authorization</string>
@@ -508,6 +509,7 @@
     <string name="custom_locale_desc">Accept-Language sent to sites</string>
     <string name="setting_disable_quic_desc">Disables HTTP/3, falls back to HTTP/2</string>
     <string name="setting_disable_ech_desc">Disables Encrypted Client Hello</string>
+    <string name="setting_disable_webrtc_desc">Disables voice and video transmission</string>
     <string name="clear_cache_after_usage_desc">Clears caches, keeps cookies</string>
     <string name="setting_use_system_certs_desc">Trusts the Android CA store</string>
     <string name="setting_trusted_certificates_desc">Extra root CAs for all apps</string>

@@ -569,6 +569,13 @@ object SettingRegistry {
                 SettingCategory.NETWORK_PRIVACY,
                 section = SettingSection.ENGINE,
             ),
+            SettingDefinition.BooleanSetting(
+                SettingField(WebAppSettings::isDisableWebRtc, false, ApplyTiming.PEEL_RESTART),
+                R.string.setting_disable_webrtc,
+                R.string.setting_disable_webrtc_desc,
+                SettingCategory.NETWORK_PRIVACY,
+                section = SettingSection.ENGINE,
+            ),
             SettingDefinition.BooleanWithSiteListSetting(
                 SettingField(WebAppSettings::isBlockMotionSensors, true, ApplyTiming.PEEL_RESTART),
                 R.string.setting_block_motion_sensors,

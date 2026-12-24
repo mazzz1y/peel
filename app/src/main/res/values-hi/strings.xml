@@ -276,6 +276,7 @@
     <string name="restart">रीस्टार्ट</string>
     <string name="setting_block_local_network">स्थानीय नेटवर्क एक्सेस ब्लॉक करें</string>
     <string name="setting_block_webrtc_ip_leak">WebRTC IP लीक ब्लॉक करें</string>
+    <string name="setting_disable_webrtc">WebRTC अक्षम करें</string>
     <string name="setting_block_motion_sensors">मोशन सेंसर ब्लॉक करें</string>
     <string name="setting_tracker_protection">ट्रैकर सुरक्षा</string>
     <string name="tracker_protection_none">कोई नहीं</string>
@@ -487,6 +488,7 @@
     <string name="custom_locale_desc">Accept-Language हेडर</string>
     <string name="setting_disable_quic_desc">HTTP/3 अक्षम, HTTP/2 पर वापस</string>
     <string name="setting_disable_ech_desc">Encrypted Client Hello अक्षम</string>
+    <string name="setting_disable_webrtc_desc">वॉइस और वीडियो ट्रांसमिशन अक्षम</string>
     <string name="clear_cache_after_usage_desc">कैश साफ़ करे, कुकीज़ रखे</string>
     <string name="setting_use_system_certs_desc">Android CA स्टोर पर भरोसा करे</string>
     <string name="setting_trusted_certificates_desc">सभी ऐप्स हेतु अतिरिक्त रूट CA</string>

@@ -46,7 +46,7 @@ class StringListConverter {
         ProxyEntity::class,
         PushSubscriptionEntity::class,
     ],
-    version = 33,
+    version = 34,
     exportSchema = true,
 )
 @TypeConverters(StringMapConverter::class, StringListConverter::class)
@@ -96,6 +96,7 @@ abstract class AppDatabase : RoomDatabase() {
             "isFingerprintingProtection" to "INTEGER",
             "isBlockLocalNetwork" to "INTEGER",
             "isBlockWebRtcIpLeak" to "INTEGER",
+            "isDisableWebRtc" to "INTEGER",
             "isBlockMotionSensors" to "INTEGER",
             "isDisableQuic" to "INTEGER",
             "isDisableEch" to "INTEGER",
@@ -462,6 +463,7 @@ abstract class AppDatabase : RoomDatabase() {
             settingsColumnsMigration(30, 31),
             settingsColumnsMigration(31, 32),
             settingsColumnsMigration(32, 33),
+            settingsColumnsMigration(33, 34),
         )
 
         fun getInstance(context: Context): AppDatabase {

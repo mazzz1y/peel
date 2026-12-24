@@ -276,6 +276,7 @@
     <string name="restart">রিস্টার্ট</string>
     <string name="setting_block_local_network">লোকাল নেটওয়ার্ক অ্যাক্সেস ব্লক</string>
     <string name="setting_block_webrtc_ip_leak">WebRTC IP লিক ব্লক</string>
+    <string name="setting_disable_webrtc">WebRTC নিষ্ক্রিয় করুন</string>
     <string name="setting_block_motion_sensors">মোশন সেন্সর ব্লক করুন</string>
     <string name="setting_tracker_protection">ট্র্যাকার সুরক্ষা</string>
     <string name="tracker_protection_none">নেই</string>
@@ -487,6 +488,7 @@
     <string name="custom_locale_desc">সাইটে পাঠানো Accept-Language</string>
     <string name="setting_disable_quic_desc">HTTP/3 বন্ধ, HTTP/2 ফলব্যাক</string>
     <string name="setting_disable_ech_desc">Encrypted Client Hello বন্ধ</string>
+    <string name="setting_disable_webrtc_desc">ভয়েস ও ভিডিও ট্রান্সমিশন বন্ধ</string>
     <string name="clear_cache_after_usage_desc">ক্যাশ মোছে, কুকি থাকে</string>
     <string name="setting_use_system_certs_desc">Android CA স্টোর বিশ্বাস করে</string>
     <string name="setting_trusted_certificates_desc">সব অ্যাপে অতিরিক্ত root CA</string>

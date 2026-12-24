@@ -275,6 +275,7 @@
     <string name="restart">ਰੀਸਟਾਰਟ</string>
     <string name="setting_block_local_network">ਲੋਕਲ ਨੈੱਟਵਰਕ ਐਕਸੈਸ ਬਲਾਕ</string>
     <string name="setting_block_webrtc_ip_leak">WebRTC IP ਲੀਕ ਬਲਾਕ</string>
+    <string name="setting_disable_webrtc">WebRTC ਅਯੋਗ ਕਰੋ</string>
     <string name="setting_block_motion_sensors">ਮੋਸ਼ਨ ਸੈਂਸਰ ਬਲਾਕ ਕਰੋ</string>
     <string name="setting_tracker_protection">ਟ੍ਰੈਕਰ ਸੁਰੱਖਿਆ</string>
     <string name="tracker_protection_none">ਕੋਈ ਨਹੀਂ</string>
@@ -486,6 +487,7 @@
     <string name="custom_locale_desc">Accept-Language ਹੈਡਰ</string>
     <string name="setting_disable_quic_desc">HTTP/3 ਬੰਦ, HTTP/2 \'ਤੇ ਵਾਪਸ</string>
     <string name="setting_disable_ech_desc">Encrypted Client Hello ਬੰਦ</string>
+    <string name="setting_disable_webrtc_desc">ਵੌਇਸ ਅਤੇ ਵੀਡੀਓ ਟ੍ਰਾਂਸਮਿਸ਼ਨ ਬੰਦ</string>
     <string name="clear_cache_after_usage_desc">ਕੈਸ਼ ਸਾਫ਼, ਕੁਕੀਜ਼ ਰਹਿੰਦੀਆਂ ਹਨ</string>
     <string name="setting_use_system_certs_desc">Android CA ਸਟੋਰ ਉੱਤੇ ਭਰੋਸਾ</string>
     <string name="setting_trusted_certificates_desc">ਸਾਰੀਆਂ ਐਪਾਂ ਲਈ ਵਾਧੂ ਰੂਟ CA</string>

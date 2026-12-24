@@ -267,6 +267,7 @@
     <string name="restart">再起動</string>
     <string name="setting_block_local_network">ローカルネットワークアクセスをブロック</string>
     <string name="setting_block_webrtc_ip_leak">WebRTC IPリークをブロック</string>
+    <string name="setting_disable_webrtc">WebRTC を無効にする</string>
     <string name="setting_block_motion_sensors">モーション センサーをブロック</string>
     <string name="setting_tracker_protection">トラッカー保護</string>
     <string name="tracker_protection_none">なし</string>
@@ -472,6 +473,7 @@
     <string name="custom_locale_desc">サイトに送るAccept-Language</string>
     <string name="setting_disable_quic_desc">HTTP/3を無効化、HTTP/2に戻す</string>
     <string name="setting_disable_ech_desc">Encrypted Client Helloを無効化</string>
+    <string name="setting_disable_webrtc_desc">音声と映像の送受信を無効化</string>
     <string name="clear_cache_after_usage_desc">キャッシュを消去、Cookieは保持</string>
     <string name="setting_use_system_certs_desc">AndroidのCAストアを信頼</string>
     <string name="setting_trusted_certificates_desc">全アプリ用の追加ルートCA</string>

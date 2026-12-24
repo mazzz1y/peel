@@ -391,6 +391,9 @@ object GeckoRuntimeProvider {
                 add(pref("media.peerconnection.ice.default_address_only", true))
                 add(pref("media.peerconnection.ice.no_host", true))
             }
+            if (defaults.disableWebRtc) {
+                add(pref("media.peerconnection.enabled", false))
+            }
             if (defaults.disableQuic) {
                 add(pref("network.http.http3.enable", false))
             }

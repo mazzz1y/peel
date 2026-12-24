@@ -294,6 +294,7 @@
     <string name="restart">Перезапустить</string>
     <string name="setting_block_local_network">Блокировка локальной сети</string>
     <string name="setting_block_webrtc_ip_leak">Блокировка утечки IP через WebRTC</string>
+    <string name="setting_disable_webrtc">Отключить WebRTC</string>
     <string name="setting_block_motion_sensors">Блокировка датчиков движения</string>
     <string name="setting_tracker_protection">Защита от трекеров</string>
     <string name="tracker_protection_none">Нет</string>
@@ -517,6 +518,7 @@
     <string name="custom_locale_desc">Заголовок Accept-Language</string>
     <string name="setting_disable_quic_desc">Отключает HTTP/3, вернёт HTTP/2</string>
     <string name="setting_disable_ech_desc">Отключает Encrypted Client Hello</string>
+    <string name="setting_disable_webrtc_desc">Отключает передачу голоса и видео</string>
     <string name="clear_cache_after_usage_desc">Чистит кеш, куки сохраняются</string>
     <string name="setting_use_system_certs_desc">Доверяет хранилищу CA Android</string>
     <string name="setting_trusted_certificates_desc">Доп. корневые CA для всех приложений</string>

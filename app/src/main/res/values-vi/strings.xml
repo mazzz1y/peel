@@ -267,6 +267,7 @@
     <string name="restart">Khởi động lại</string>
     <string name="setting_block_local_network">Chặn truy cập mạng cục bộ</string>
     <string name="setting_block_webrtc_ip_leak">Chặn rò rỉ IP qua WebRTC</string>
+    <string name="setting_disable_webrtc">Tắt WebRTC</string>
     <string name="setting_block_motion_sensors">Chặn cảm biến chuyển động</string>
     <string name="setting_tracker_protection">Bảo vệ chống theo dõi</string>
     <string name="tracker_protection_none">Không</string>
@@ -472,6 +473,7 @@
     <string name="custom_locale_desc">Accept-Language gửi tới trang web</string>
     <string name="setting_disable_quic_desc">Tắt HTTP/3, quay về HTTP/2</string>
     <string name="setting_disable_ech_desc">Tắt Encrypted Client Hello</string>
+    <string name="setting_disable_webrtc_desc">Tắt truyền thoại và video</string>
     <string name="clear_cache_after_usage_desc">Xóa bộ nhớ đệm, giữ cookie</string>
     <string name="setting_use_system_certs_desc">Tin cậy kho CA của Android</string>
     <string name="setting_trusted_certificates_desc">CA gốc bổ sung cho mọi ứng dụng</string>

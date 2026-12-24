@@ -285,6 +285,7 @@
     <string name="restart">Riavvia</string>
     <string name="setting_block_local_network">Blocca accesso alla rete locale</string>
     <string name="setting_block_webrtc_ip_leak">Blocca fuga IP tramite WebRTC</string>
+    <string name="setting_disable_webrtc">Disabilita WebRTC</string>
     <string name="setting_block_motion_sensors">Blocca sensori di movimento</string>
     <string name="setting_tracker_protection">Protezione dai tracker</string>
     <string name="tracker_protection_none">Nessuna</string>
@@ -502,6 +503,7 @@
     <string name="custom_locale_desc">Accept-Language inviato ai siti</string>
     <string name="setting_disable_quic_desc">Disabilita HTTP/3, ripiega su HTTP/2</string>
     <string name="setting_disable_ech_desc">Disabilita Encrypted Client Hello</string>
+    <string name="setting_disable_webrtc_desc">Disabilita la trasmissione di voce e video</string>
     <string name="clear_cache_after_usage_desc">Cancella la cache, conserva i cookie</string>
     <string name="setting_use_system_certs_desc">Si fida dell\'archivio CA di Android</string>
     <string name="setting_trusted_certificates_desc">CA radice extra per tutte le app</string>

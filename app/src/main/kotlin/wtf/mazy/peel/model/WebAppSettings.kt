@@ -34,6 +34,7 @@ data class WebAppSettings(
     var isFingerprintingProtection: Boolean? = null,
     var isBlockLocalNetwork: Boolean? = null,
     var isBlockWebRtcIpLeak: Boolean? = null,
+    var isDisableWebRtc: Boolean? = null,
     var isBlockMotionSensors: Boolean? = null,
     var isDisableQuic: Boolean? = null,
     var isDisableEch: Boolean? = null,

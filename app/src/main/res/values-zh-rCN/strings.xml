@@ -267,6 +267,7 @@
     <string name="restart">重启</string>
     <string name="setting_block_local_network">阻止本地网络访问</string>
     <string name="setting_block_webrtc_ip_leak">阻止 WebRTC IP 泄露</string>
+    <string name="setting_disable_webrtc">禁用 WebRTC</string>
     <string name="setting_block_motion_sensors">阻止移动传感器</string>
     <string name="setting_tracker_protection">跟踪器保护</string>
     <string name="tracker_protection_none">无</string>
@@ -472,6 +473,7 @@
     <string name="custom_locale_desc">发送给网站的 Accept-Language</string>
     <string name="setting_disable_quic_desc">禁用 HTTP/3，回退到 HTTP/2</string>
     <string name="setting_disable_ech_desc">禁用 Encrypted Client Hello</string>
+    <string name="setting_disable_webrtc_desc">禁用语音和视频传输</string>
     <string name="clear_cache_after_usage_desc">清除缓存，保留 Cookie</string>
     <string name="setting_use_system_certs_desc">信任 Android CA 存储</string>
     <string name="setting_trusted_certificates_desc">所有应用的额外根 CA</string>
