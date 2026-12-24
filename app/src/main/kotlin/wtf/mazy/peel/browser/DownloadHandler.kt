@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Base64
 import android.webkit.MimeTypeMap
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -40,7 +41,12 @@ class DownloadHandler(
     private val requiresBridgeAuth: () -> Boolean,
     private val getPageUrl: () -> String?,
 ) {
-    private var promptShowing = false
+    private data class DownloadPrompt(val fileName: String, val onResult: (Boolean) -> Unit)
+
+    private val waitingPrompts = ArrayDeque<DownloadPrompt>()
+    private var released = false
+    private val awaitingStorage = mutableSetOf<InputStream>()
+    private var promptDialog: AlertDialog? = null
 
     fun onExternalResponse(response: WebResponse) {
         val contentType = extractMimeType(response.headers)
@@ -136,7 +142,14 @@ class DownloadHandler(
         val request = WebRequest.Builder(url)
             .apply { getPageUrl()?.takeIf { it.isNotBlank() }?.let { referrer(it) } }
             .build()
-        executor.fetch(request).accept({ response ->
+        val fetched = try {
+            executor.fetch(request)
+        } catch (_: IllegalArgumentException) {
+            // A page can give an image any address, and the engine throws for one it cannot fetch.
+            onError?.let { activity.runOnUiThread { it() } }
+            return
+        }
+        fetched.accept({ response ->
             val resp = response ?: run {
                 onError?.let { activity.runOnUiThread { it() } }
                 return@accept
@@ -168,7 +181,9 @@ class DownloadHandler(
                 body.close()
                 return@showDownloadPrompt
             }
+            awaitingStorage += body
             withStorageAccess { granted ->
+                if (!awaitingStorage.remove(body)) return@withStorageAccess
                 if (granted) {
                     val started = DownloadService.start(
                         activity, fileName, mimeType, contentLength, webAppName(), body,
@@ -221,21 +236,41 @@ class DownloadHandler(
         activity.startActivity(Intent.createChooser(intent, null))
     }
 
+    /** The window is gone, so nobody will answer for the downloads still waiting. */
+    fun release() {
+        released = true
+        val waiting = waitingPrompts.toList()
+        waitingPrompts.clear()
+        waiting.forEach { it.onResult(false) }
+        promptDialog?.dismiss()
+        awaitingStorage.forEach { it.close() }
+        awaitingStorage.clear()
+    }
+
     private fun showDownloadPrompt(fileName: String, onResult: (Boolean) -> Unit) {
-        if (promptShowing) {
-            onResult(false)
-            return
-        }
-        promptShowing = true
+        // A slow server can answer after the window is gone.
+        if (activity.isFinishing || activity.isDestroyed) return onResult(false)
+        waitingPrompts.addLast(DownloadPrompt(fileName, onResult))
+        if (promptDialog == null) showNextDownloadPrompt()
+    }
+
+    // One page action can start several downloads; each is asked about in turn.
+    private fun showNextDownloadPrompt() {
+        val (fileName, onResult) = waitingPrompts.removeFirstOrNull() ?: return
+        var allowed = false
         val message = activity.getString(R.string.permission_prompt_download, fileName)
             .withMonoSpan(fileName)
             .withBoldSpan(fileName)
-        MaterialAlertDialogBuilder(activity)
+        promptDialog = MaterialAlertDialogBuilder(activity)
             .setMessage(message)
             .setCancelable(false)
-            .setPositiveButton(R.string.permission_prompt_allow) { _, _ -> onResult(true) }
-            .setNegativeButton(R.string.permission_prompt_deny) { _, _ -> onResult(false) }
-            .setOnDismissListener { promptShowing = false }
+            .setPositiveButton(R.string.permission_prompt_allow) { _, _ -> allowed = true }
+            .setNegativeButton(R.string.permission_prompt_deny, null)
+            .setOnDismissListener {
+                promptDialog = null
+                onResult(allowed && !released)
+                showNextDownloadPrompt()
+            }
             .show()
     }
 

@@ -846,6 +846,7 @@ abstract class BaseSessionHost :
         connectionErrorDialog?.dismiss()
         connectionErrorDialog = null
         if (::navigationDelegate.isInitialized) navigationDelegate.cancelPendingPrompts()
+        if (::downloadHandler.isInitialized) downloadHandler.release()
         extensionActions.detach()
         systemBarController.release()
         SessionHostRegistry.unregister(this)
