@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import androidx.activity.OnBackPressedCallback
@@ -132,6 +133,7 @@ class BrowserActivity : BaseSessionHost() {
     private var pendingSessionRecovery = false
     private var isShown = false
     private var crashRecoveryCount = 0
+    private var lastCrashAt = 0L
     private var mediaPlaybackManager: MediaPlaybackManager? = null
     private var sessionSetupJob: Job? = null
     private val startLoad = StartLoad()
@@ -513,23 +515,26 @@ class BrowserActivity : BaseSessionHost() {
         pageLoadHandled = true
     }
 
-    override fun onFirstContentfulPaint() {
-        crashRecoveryCount = 0
-    }
-
     override fun onProcessKilled() {
         Log.w(TAG, "content process killed; recovering session")
-        recoverSession()
+        // Out of sight, a kill says more about the phone's memory than about the page.
+        if (isShown && isCrashLoop()) showCrashRestartDialog() else recoverSession()
     }
 
     override fun onContentCrashed() {
         Log.w(TAG, "content process crashed; recovering session")
-        if (++crashRecoveryCount > CRASH_LOOP_MAX) {
-            Log.w(TAG, "crash loop detected; not recovering")
-            showCrashRestartDialog()
-            return
-        }
-        recoverSession()
+        if (isCrashLoop()) showCrashRestartDialog() else recoverSession()
+    }
+
+    // Counted by time, not until the next paint: a page can paint and crash right after, every time.
+    private fun isCrashLoop(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastCrashAt > CRASH_LOOP_WINDOW_MS) crashRecoveryCount = 0
+        lastCrashAt = now
+        crashRecoveryCount += 1
+        if (crashRecoveryCount <= CRASH_LOOP_MAX) return false
+        Log.w(TAG, "crash loop detected; not recovering")
+        return true
     }
 
     private fun showCrashRestartDialog() {
@@ -822,6 +827,7 @@ class BrowserActivity : BaseSessionHost() {
     companion object {
         private const val TAG = "BrowserActivity"
         private const val CRASH_LOOP_MAX = 3
+        private const val CRASH_LOOP_WINDOW_MS = 60_000L
         private const val KEEP_ACTIVE_INTERVAL_MS = 1_000L
     }
 }

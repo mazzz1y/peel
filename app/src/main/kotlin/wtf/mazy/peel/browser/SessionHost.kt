@@ -55,7 +55,6 @@ interface SessionHost {
     fun onPageStarted()
     fun onPageFullyLoaded()
     fun onPageLoadEnded()
-    fun onFirstContentfulPaint()
 
     /** Whether the shown page declares `viewport-fit=cover`. */
     fun onViewportFitChange(covers: Boolean)

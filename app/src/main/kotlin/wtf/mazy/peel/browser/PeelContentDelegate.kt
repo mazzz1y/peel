@@ -103,10 +103,6 @@ class PeelContentDelegate(
         onTitleChange?.let { host.runOnUi { it(title) } }
     }
 
-    override fun onFirstContentfulPaint(session: GeckoSession) {
-        host.onFirstContentfulPaint()
-    }
-
     override fun onMetaViewportFitChange(session: GeckoSession, viewportFit: String) {
         host.onViewportFitChange(viewportFit == "cover")
     }

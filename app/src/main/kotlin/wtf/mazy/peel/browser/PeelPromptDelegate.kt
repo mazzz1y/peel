@@ -223,9 +223,15 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
     override fun onChoicePrompt(
         session: GeckoSession,
         prompt: GeckoSession.PromptDelegate.ChoicePrompt,
-    ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-        val result = Reply()
+    ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> =
+        Reply().also { showChoices(prompt, it) }
 
+    /** [ticks] are the user's, by label, from a dialog this one replaces. */
+    private fun showChoices(
+        prompt: GeckoSession.PromptDelegate.ChoicePrompt,
+        result: Reply,
+        ticks: Map<String, Boolean> = emptyMap(),
+    ) {
         val labels = mutableListOf<CharSequence>()
         val choices = mutableListOf<GeckoSession.PromptDelegate.ChoicePrompt.Choice>()
         val enabled = mutableListOf<Boolean>()
@@ -259,21 +265,26 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
 
         if (choices.isEmpty()) {
             result.settle(prompt) { prompt.dismiss() }
-            return result
+            return
         }
 
+        // The engine takes the answer from the newest version of the prompt.
+        var live = prompt
         host.runOnUi {
+            val labelCounts = choices.filterIndexed { i, _ -> enabled[i] }.groupingBy { it.label }.eachCount()
+            val checked = BooleanArray(choices.size) { i ->
+                val label = choices[i].label
+                val tick = ticks[label].takeIf { labelCounts[label] == 1 }
+                enabled[i] && (tick ?: choices[i].selected)
+            }
             val labelArray: Array<CharSequence> = labels.toTypedArray()
             val builder = MaterialAlertDialogBuilder(host.hostContext)
                 .setTitle(prompt.title)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setOnDismissListener { result.settle(prompt) { prompt.dismiss() } }
+                .setOnDismissListener { result.settle(live) { live.dismiss() } }
 
             val dialog = when (prompt.type) {
                 GeckoSession.PromptDelegate.ChoicePrompt.Type.MULTIPLE -> {
-                    val checked = BooleanArray(choices.size) { i ->
-                        enabled[i] && choices[i].selected
-                    }
                     builder
                         .setMultiChoiceItems(labelArray, checked) { dialog, which, _ ->
                             if (!enabled[which]) {
@@ -283,7 +294,7 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
                         }
                         .setPositiveButton(android.R.string.ok) { _, _ ->
                             val picked = choices.filterIndexed { i, _ -> checked[i] && enabled[i] }
-                            result.settle(prompt) { prompt.confirm(picked.toTypedArray()) }
+                            result.settle(live) { live.confirm(picked.toTypedArray()) }
                         }
                         .show()
                 }
@@ -298,15 +309,49 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
                                 if (initial >= 0) dialog.listView.setItemChecked(initial, true)
                                 return@setSingleChoiceItems
                             }
-                            result.settle(prompt) { prompt.confirm(choices[which]) }
+                            result.settle(live) { live.confirm(choices[which]) }
                             dialog.dismiss()
                         }
                         .show()
                 }
             }
-            prompt.guardEngineDismiss(dialog, result)
+            prompt.delegate = object : GeckoSession.PromptDelegate.PromptInstanceDelegate {
+                override fun onPromptDismiss(closed: GeckoSession.PromptDelegate.BasePrompt) {
+                    dialog.dismiss()
+                    result.settle(closed) { closed.dismiss() }
+                }
+
+                // The page changed its list. The engine reads the answer against the new one, so a
+                // tap in the old dialog could pick another option.
+                override fun onPromptUpdate(updated: GeckoSession.PromptDelegate.BasePrompt) {
+                    if (updated !is GeckoSession.PromptDelegate.ChoicePrompt) return
+                    if (updated.type == live.type && updated.choices.sameListAs(live.choices)) {
+                        updated.delegate = this
+                        live = updated
+                        return
+                    }
+                    dialog.setOnDismissListener(null)
+                    dialog.dismiss()
+                    // Two options can share a label, and then it does not say which was ticked.
+                    val ticked = choices.indices.filter { enabled[it] }
+                        .groupBy { choices[it].label }
+                        .filterValues { it.size == 1 }
+                        .mapValues { (_, same) -> checked[same.single()] }
+                    showChoices(updated, result, if (updated.type == live.type) ticked else emptyMap())
+                }
+            }
         }
-        return result
+    }
+
+    private fun Array<GeckoSession.PromptDelegate.ChoicePrompt.Choice>.sameListAs(
+        other: Array<GeckoSession.PromptDelegate.ChoicePrompt.Choice>,
+    ): Boolean = size == other.size && indices.all { i ->
+        val nested = this[i].items
+        val otherNested = other[i].items
+        val a = this[i]
+        val b = other[i]
+        a.id == b.id && a.label == b.label && a.disabled == b.disabled && a.separator == b.separator &&
+                (nested === otherNested || nested != null && otherNested != null && nested.sameListAs(otherNested))
     }
 
     override fun onDateTimePrompt(

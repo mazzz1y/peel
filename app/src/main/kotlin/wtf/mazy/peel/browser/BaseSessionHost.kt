@@ -167,13 +167,13 @@ abstract class BaseSessionHost :
 
     override fun applyWebOrientation(orientation: Int): Boolean {
         if (isSingleWindowHost()) return false
-        // Gecko unlocks again as a released session resumes, with the video still fullscreen.
-        unlockAtFullscreenExit = orientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED && isWebFullscreen
-        if (!unlockAtFullscreenExit) requestedOrientation = orientation
+        // Gecko unlocks again as a released session resumes, with the video still fullscreen; the
+        // exit from fullscreen unlocks then.
+        if (orientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED || !isWebFullscreen) {
+            requestedOrientation = orientation
+        }
         return true
     }
-
-    private var unlockAtFullscreenExit = false
 
     protected abstract val showToolbar: Boolean
     protected abstract val isBrowserHost: Boolean
@@ -235,6 +235,7 @@ abstract class BaseSessionHost :
 
     protected val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            permissionRequestOpen = false
             permissionRequests.removeFirstOrNull()?.let { it.onResult(hasPermissions(*it.permissions)) }
             launchNextPermissionRequest()
         }
@@ -258,18 +259,21 @@ abstract class BaseSessionHost :
         onResult: (granted: Boolean) -> Unit,
     ) {
         permissionRequests.addLast(PermissionRequest(permissions, onResult))
-        if (permissionRequests.size == 1) launchNextPermissionRequest()
+        launchNextPermissionRequest()
     }
 
+    private var permissionRequestOpen = false
+
     // One at a time: Android refuses a second request while one is open, and its empty reply
-    // would be taken for the first one's.
+    // would be taken for the first one's. An answer can itself ask for the next permission.
     private fun launchNextPermissionRequest() {
-        while (true) {
+        while (!permissionRequestOpen) {
             val request = permissionRequests.firstOrNull() ?: return
+            permissionRequestOpen = true
             try {
                 permissionLauncher.launch(request.permissions)
-                return
             } catch (_: Exception) {
+                permissionRequestOpen = false
                 permissionRequests.removeFirst()
                 request.onResult(false)
             }
@@ -1311,7 +1315,8 @@ abstract class BaseSessionHost :
     }
 
     override fun onWebFullscreenExit() {
-        if (unlockAtFullscreenExit) applyWebOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+        // The engine does not always ask for this itself, such as after a video played to its end.
+        applyWebOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
         systemBarController.show(effectiveSettings.showFullscreen)
         setToolbarFullscreen(false)
         setBrowserControlsFullscreen(false)

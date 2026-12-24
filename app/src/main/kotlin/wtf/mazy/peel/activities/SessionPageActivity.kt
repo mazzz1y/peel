@@ -132,5 +132,4 @@ abstract class SessionPageActivity : BaseSessionHost() {
     protected open fun onPageTitleChanged(title: String?) = Unit
 
     override fun onPageStarted() = Unit
-    override fun onFirstContentfulPaint() = Unit
 }
