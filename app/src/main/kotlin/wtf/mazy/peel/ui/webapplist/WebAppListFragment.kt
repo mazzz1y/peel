@@ -6,15 +6,16 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import wtf.mazy.peel.R
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.ui.common.ListEmptyState
 import wtf.mazy.peel.ui.dragReorderCallback
+import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.applyBottomScreenInsets
 import wtf.mazy.peel.util.setBottomClearance
 
@@ -25,6 +26,8 @@ class WebAppListFragment : Fragment(R.layout.fragment_web_app_list) {
     private var itemTouchHelper: ItemTouchHelper? = null
 
     private val dragScale = 1.05f
+    private var dragging = false
+    private var unsavedOrders = 0
 
     var groupFilter: String? = null
 
@@ -61,6 +64,8 @@ class WebAppListFragment : Fragment(R.layout.fragment_web_app_list) {
     }
 
     fun updateWebAppList() {
+        // The stored order would take the dragged row from under the finger, or put back one just dropped.
+        if (dragging || unsavedOrders > 0) return
         val isEmpty = adapter.updateWebAppList()
         updateDragEnabled()
         emptyState.render(isEmpty)
@@ -93,8 +98,17 @@ class WebAppListFragment : Fragment(R.layout.fragment_web_app_list) {
         dragReorderCallback(
             onMove = { from, to -> adapter.moveItem(from, to) },
             onDrop = {
-                viewLifecycleOwner.lifecycleScope.launch {
-                    DataManager.reorderWebApps(adapter.currentList.map { it.entity.uuid })
+                // A rotation ends the drag after this view is gone.
+                val order = adapter.currentList.map { it.entity.uuid }
+                dragging = false
+                unsavedOrders += 1
+                App.appScope.launch(Dispatchers.Main.immediate) {
+                    try {
+                        DataManager.reorderWebApps(order)
+                    } finally {
+                        unsavedOrders -= 1
+                        if (view != null) updateWebAppList()
+                    }
                 }
             },
             onPickUp = ::animatePickedUp,
@@ -102,6 +116,7 @@ class WebAppListFragment : Fragment(R.layout.fragment_web_app_list) {
         )
 
     private fun animatePickedUp(view: View) {
+        dragging = true
         AnimatorSet().apply {
             playTogether(
                 ObjectAnimator.ofFloat(view, "scaleX", 1f, dragScale),

@@ -24,7 +24,6 @@ internal class LinkSheetAdapter(
 
     override fun layoutRes(): Int = R.layout.web_app_list_item
     override fun createViewHolder(view: View): WebAppRowHolder = WebAppRowHolder(view).apply {
-        menuButton.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         // Beside the installed apps above, Peel's web apps carry its mark.
         view.findViewById<View>(R.id.item_badge).isVisible = true
     }

@@ -151,6 +151,8 @@ class ExtensionsActivity : EntityListActivity<WebExtension>() {
                 GeckoRuntimeProvider.setExtensionEnabled(this@ExtensionsActivity, ext, enabled)
             } catch (e: Exception) {
                 Log.w(TAG, "toggleExtension failed for ${ext.id}", e)
+                // Nothing changed, so the reload below would leave the switch as it was flipped.
+                adapter.notifyItemRangeChanged(0, adapter.itemCount)
             }
             loadInstalledExtensions()
         }

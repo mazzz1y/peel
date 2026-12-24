@@ -315,7 +315,10 @@ class MainActivity :
         }
     }
 
-    override fun refreshWebAppList() = refreshCurrentPages()
+    override fun refreshWebAppList() {
+        refreshCurrentPages()
+        searchController.onDataChanged()
+    }
 
     override val listBottomClearance: Int
         get() = searchController.listBottomClearance

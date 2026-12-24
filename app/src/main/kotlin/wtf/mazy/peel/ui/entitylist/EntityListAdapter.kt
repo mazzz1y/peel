@@ -34,6 +34,7 @@ abstract class EntityListAdapter<T : Any, VH : EntityListViewHolder>(
         val row = getItem(position)
         bindRow(holder, row)
         binder.bindIcon(holder, row.entity, row.selected)
+        describeSelection(holder, row)
         EntityRowAnimator.applyModeState(holder, row.inSelectionMode)
         attachClickListeners(holder, row)
     }
@@ -45,6 +46,7 @@ abstract class EntityListAdapter<T : Any, VH : EntityListViewHolder>(
             return
         }
         val row = getItem(position)
+        describeSelection(holder, row)
         if (PAYLOAD_SELECTION in tags) {
             binder.animateIconSwap(holder, row.entity, row.selected)
         }
@@ -52,6 +54,14 @@ abstract class EntityListAdapter<T : Any, VH : EntityListViewHolder>(
             EntityRowAnimator.animateModeTransition(holder, row.inSelectionMode)
             attachClickListeners(holder, row)
         }
+    }
+
+    // Selection only shows as another icon, which a screen reader does not read.
+    private fun describeSelection(holder: VH, row: EntityRow<T>) {
+        holder.itemView.isSelected = row.selected
+        holder.menuButton.importantForAccessibility =
+            if (row.inSelectionMode) View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     private fun attachClickListeners(holder: VH, row: EntityRow<T>) {

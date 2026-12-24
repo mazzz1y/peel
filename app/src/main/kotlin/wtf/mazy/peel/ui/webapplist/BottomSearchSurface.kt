@@ -117,6 +117,8 @@ class BottomSearchSurface(
     private fun showBar(shown: Boolean, animated: Boolean = true) {
         if (shown == barShown) return
         barShown = shown
+        // The gaps around the bar look empty, but a row is still under them.
+        line.isClickable = shown
         bar.fadeVisibility(visible = shown, animated = animated)
         val target = if (shown) OPAQUE else 0
         fadeAnimator?.cancel()

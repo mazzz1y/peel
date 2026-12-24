@@ -20,7 +20,8 @@ object EntityListAnimations {
      * Fades the toolbar out, runs [swap], then fades it back in.
      *
      * Concurrent calls are coalesced: while a crossfade is in-flight, only the most recent
-     * pending swap survives — earlier pending swaps are dropped. Tag state managed:
+     * pending swap survives — earlier pending swaps are dropped. One requested during the fade-in
+     * gets a crossfade of its own afterwards. Tag state managed:
      * - [IN_FLIGHT_TAG] = `true` for the duration of the fade-out + fade-in cycle.
      * - [PENDING_SWAP_TAG] holds the latest swap requested while another fade is in-flight.
      *
@@ -45,7 +46,11 @@ object EntityListAnimations {
                 toolbar.animate()
                     .alpha(1f)
                     .setDuration(Const.ANIM_DURATION_FAST)
-                    .withEndAction { toolbar.setTag(IN_FLIGHT_TAG, false) }
+                    .withEndAction {
+                        toolbar.setTag(IN_FLIGHT_TAG, false)
+                        (toolbar.getTag(PENDING_SWAP_TAG) as? PendingSwap)
+                            ?.let { crossfadeToolbar(toolbar, it.run) }
+                    }
                     .start()
             }
             .start()

@@ -15,12 +15,14 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import wtf.mazy.peel.R
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.ui.common.ListEmptyState
 import wtf.mazy.peel.ui.common.PeelActivity
 import wtf.mazy.peel.ui.dragReorderCallback
+import wtf.mazy.peel.util.App
 import wtf.mazy.peel.util.applyBottomScreenInsets
 import wtf.mazy.peel.util.applyToolbarScreenInsets
 import wtf.mazy.peel.util.disableSystemBarContrastEnforcement
@@ -108,10 +110,19 @@ abstract class EntityListActivity<T : Any> : PeelActivity() {
                 dragReorderCallback(
                     onMove = { from, to -> adapter.moveItem(from, to) },
                     onDrop = {
-                        lifecycleScope.launch {
-                            reorder(adapter.currentList.map { rowEntityUuid(it.entity) })
+                        val order = adapter.currentList.map { rowEntityUuid(it.entity) }
+                        dragging = false
+                        unsavedOrders += 1
+                        App.appScope.launch(Dispatchers.Main.immediate) {
+                            try {
+                                reorder(order)
+                            } finally {
+                                unsavedOrders -= 1
+                                if (!isDestroyed) refreshList()
+                            }
                         }
                     },
+                    onPickUp = { dragging = true },
                 ),
             )
         }
@@ -178,7 +189,12 @@ abstract class EntityListActivity<T : Any> : PeelActivity() {
         inSelectionMode = selection?.isActive == true,
     )
 
+    private var dragging = false
+    private var unsavedOrders = 0
+
     protected fun refreshList() {
+        // The stored order would take the dragged row from under the finger, or put back one just dropped.
+        if (dragging || unsavedOrders > 0) return
         val rows = loadEntities().map(::buildRow)
         adapter.submitRows(rows)
         emptyState.render(rows.isEmpty())

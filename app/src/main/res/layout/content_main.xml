@@ -70,6 +70,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
+            android:clickable="true"
+            android:focusable="false"
+            android:importantForAccessibility="no"
             android:paddingBottom="@dimen/bottom_line_rest_clearance"
             android:visibility="gone" />
 
@@ -86,7 +89,9 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:clipToPadding="false"
+        android:focusable="false"
         android:gravity="center_vertical|end"
+        android:importantForAccessibility="no"
         android:orientation="horizontal"
         android:paddingHorizontal="@dimen/bottom_line_gap"
         android:paddingBottom="@dimen/bottom_line_gap"
