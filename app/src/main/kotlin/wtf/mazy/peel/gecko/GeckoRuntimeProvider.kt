@@ -114,10 +114,13 @@ object GeckoRuntimeProvider {
         extensionStateListeners.forEach { it.onExtensionStateChanged(event) }
     }
 
+    // Installing one of Peel's own extensions happens around a window's first load, which a reload
+    // would replace with the blank page before it.
     private fun setupAddonManagerDelegate(rt: GeckoRuntime, context: Context) {
         rt.webExtensionController.setAddonManagerDelegate(
             object : WebExtensionController.AddonManagerDelegate {
                 override fun onInstalled(extension: WebExtension) {
+                    if (extension.id in BUILT_IN_IDS) return
                     App.appScope.launch(Dispatchers.Main.immediate) {
                         extensionUi?.onExtensionInstalled(context, extension)
                     }
@@ -125,15 +128,18 @@ object GeckoRuntimeProvider {
                 }
 
                 override fun onUninstalled(extension: WebExtension) {
+                    if (extension.id in BUILT_IN_IDS) return
                     extensionUi?.onExtensionUninstalled(context, extension)
                     notifyExtensionStateChanged(ExtensionStateEvent.REMOVED)
                 }
 
                 override fun onDisabled(extension: WebExtension) {
+                    if (extension.id in BUILT_IN_IDS) return
                     notifyExtensionStateChanged(ExtensionStateEvent.TOGGLED)
                 }
 
                 override fun onEnabled(extension: WebExtension) {
+                    if (extension.id in BUILT_IN_IDS) return
                     notifyExtensionStateChanged(ExtensionStateEvent.TOGGLED)
                 }
             },
@@ -158,6 +164,7 @@ object GeckoRuntimeProvider {
 
     suspend fun installExtension(context: Context, uri: String): WebExtension =
         installMutex.withLock {
+            DataManager.awaitReady()
             getRuntime(context).webExtensionController.install(uri).await()
         }
 
@@ -195,6 +202,8 @@ object GeckoRuntimeProvider {
     }
 
     suspend fun listUserExtensions(context: Context): List<WebExtension> {
+        // A screen restored after the process was stopped can be the first to start the engine.
+        DataManager.awaitReady()
         val extensions = getRuntime(context).webExtensionController.list().await()
             .filter { it.id !in BUILT_IN_IDS }
         extensionUi?.onUserExtensionsListed(extensions)
@@ -265,6 +274,10 @@ object GeckoRuntimeProvider {
                 newOrigins: Array<String>,
                 newDataCollectionPermissions: Array<String>,
             ): GeckoResult<AllowOrDeny> {
+                // Peel never grants data collection, and an update cannot be taken without it.
+                if (newDataCollectionPermissions.isNotEmpty()) {
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
                 val result = GeckoResult<AllowOrDeny>()
                 App.appScope.launch(Dispatchers.Main.immediate) {
                     val allowed = runCatching {

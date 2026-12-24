@@ -13,6 +13,7 @@ import org.mozilla.geckoview.GeckoSession.PermissionDelegate
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.StorageController
 import wtf.mazy.peel.gecko.GeckoRuntimeProvider.awaitNullable
+import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.util.App
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -123,6 +124,7 @@ object ContentPermissionStore {
         context: Context,
         block: suspend (StorageController) -> T,
     ): T = withContext(Dispatchers.Main) {
+        DataManager.awaitReady()
         block(GeckoRuntimeProvider.getRuntime(context).storageController)
     }
 

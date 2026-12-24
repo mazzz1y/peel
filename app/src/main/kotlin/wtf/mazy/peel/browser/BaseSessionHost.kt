@@ -210,7 +210,7 @@ abstract class BaseSessionHost :
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        GeckoRuntimeProvider.getRuntime(this).orientationChanged(newConfig.orientation)
+        GeckoRuntimeProvider.runtimeOrNull()?.orientationChanged(newConfig.orientation)
     }
 
     override val hostContext: Context get() = this
