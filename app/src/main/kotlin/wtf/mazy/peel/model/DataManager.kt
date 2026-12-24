@@ -247,7 +247,13 @@ object DataManager {
         title: String,
         privateSession: Boolean = false,
     ): String {
-        val webApp = WebApp(baseUrl = baseUrl, title = title, isPrivateSession = privateSession)
+        // Its address is whatever was opened, so the password set for every web app is not its own.
+        val webApp = WebApp(
+            baseUrl = baseUrl,
+            title = title,
+            isPrivateSession = privateSession,
+            settings = WebAppSettings(isUseBasicAuth = false),
+        )
         transientWebApps[webApp.uuid] = webApp
         return webApp.uuid
     }

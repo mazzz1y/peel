@@ -59,12 +59,21 @@ sealed interface UrlRule {
             }
         }
 
+        /** Whether [stored] names a host that would be read as another site's. */
+        fun hasAmbiguousHost(stored: String): Boolean {
+            val rule = stored.trim()
+            if (rule.startsWith(URL_REGEX_TAG) || rule.startsWith(HOST_REGEX_TAG)) return false
+            return WebOrigin.isAmbiguousHost(rule.removePrefix(URL_PREFIX_TAG).substringBefore('/'))
+        }
+
         fun problem(kind: Kind, input: String): Problem? {
             val text = input.trim()
             if (text.isEmpty()) return Problem.EMPTY
             if (kind == Kind.URL_REGEX || kind == Kind.HOST_REGEX) {
                 return if (runCatching { Regex(text) }.isFailure) Problem.INVALID_REGEX else null
             }
+            // java.net.IDN would store another site's name for these; the engine keeps them apart.
+            if (WebOrigin.isAmbiguousHost(WebOrigin.rawHost(text))) return Problem.INVALID_HOST
             val (host, path) = hostAndPath(text)
             return when {
                 !HOST_PATTERN.matches(host) -> Problem.INVALID_HOST

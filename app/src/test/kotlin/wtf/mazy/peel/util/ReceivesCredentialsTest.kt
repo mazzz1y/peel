@@ -26,10 +26,25 @@ class ReceivesCredentialsTest {
             Triple("https://example.com/", "https://auth.partner.net/", true),
             Triple("https://example.com/", "https://other.net/", false),
             Triple("https://example.com/", "", false),
+            Triple("https://strasse.example/", "https://straße.example/", false),
+            Triple("https://straße.example/", "https://strasse.example/", false),
+            Triple("https://example.com/", "https://example.com/straße?q=ß", true),
+            Triple("https://straße.example/", "https://straße.example/x", true),
+            Triple("https://straße.example/", "https://straße.example:443/x", true),
         )
         cases.forEach { (app, url, expected) ->
             assertEquals("$app -> $url", expected, receivesCredentials(app, url, settings("auth.partner.net")))
         }
+    }
+
+    @Test
+    fun aRuleReadAsAnotherSiteDoesNotCount() {
+        listOf("straße.example", "url:straße.example/private").forEach { rule ->
+            assertEquals(rule, false, receivesCredentials("https://example.com/", "https://strasse.example/private", settings(rule)))
+        }
+        assertEquals(true, receivesCredentials("https://example.com/", "https://partner.net/straße/x", settings("url:partner.net/straße")))
+        val nested = "partner.net/redirect/https://straße.example"
+        assertEquals(true, receivesCredentials("https://example.com/", "https://$nested", settings("url:$nested")))
     }
 
     @Test

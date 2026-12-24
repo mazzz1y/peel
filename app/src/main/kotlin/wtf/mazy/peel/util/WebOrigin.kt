@@ -37,10 +37,8 @@ data class WebOrigin(val scheme: String, val host: String, val port: Int) {
             if (separator <= 0) return null
             val scheme = url.substring(0, separator).lowercase()
             val defaultPort = DEFAULT_PORTS[scheme] ?: NO_PORT
-            val rest = url.substring(separator + 3)
-            val end = rest.indexOfAny(AUTHORITY_END).takeIf { it >= 0 } ?: rest.length
-            val authority = rest.substring(0, end).substringAfterLast('@')
-            val portStart = authority.lastIndexOf(':').takeIf { it > authority.lastIndexOf(']') } ?: -1
+            val authority = authority(url.substring(separator + 3))
+            val portStart = portStart(authority)
             val host = host(if (portStart >= 0) authority.substring(0, portStart) else authority)
                 ?: return null
             val port = if (portStart < 0 || portStart == authority.lastIndex) defaultPort
@@ -48,6 +46,24 @@ data class WebOrigin(val scheme: String, val host: String, val port: Int) {
                 ?.toIntOrNull()?.takeIf { it in 0..65535 }
             return port?.let { WebOrigin(scheme, host, it) }
         }
+
+        /** The host of [url] or of a bare address, as written. */
+        fun rawHost(url: String): String {
+            val authority = authority(url.substringAfter("://"))
+            val portStart = portStart(authority)
+            return (if (portStart >= 0) authority.substring(0, portStart) else authority).lowercase()
+        }
+
+        private fun authority(rest: String): String {
+            val end = rest.indexOfAny(AUTHORITY_END).takeIf { it >= 0 } ?: rest.length
+            return rest.substring(0, end).substringAfterLast('@')
+        }
+
+        private fun portStart(authority: String): Int =
+            authority.lastIndexOf(':').takeIf { it > authority.lastIndexOf(']') } ?: -1
+
+        /** The engine tells `straße.de` from `strasse.de`; java.net.IDN turns the first into the second. */
+        fun isAmbiguousHost(host: String): Boolean = host.any { it in "ßẞς\u200C\u200D" }
 
         fun canonicalHost(host: String): String = withoutPrefix(withoutWww(host), MOBILE)
 
