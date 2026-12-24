@@ -3,6 +3,7 @@ package wtf.mazy.peel.browser
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -70,13 +71,14 @@ abstract class ExtensionSyncBridge<Snapshot : Any>(
             ready.value = true
             return null
         }
-        ext.set(installed)
-        if (attached.compareAndSet(false, true)) {
-            withContext(Dispatchers.Main) { attachMessageDelegate(installed) }
+        // Whoever finds it installed relies on all of this, so leaving meanwhile cannot skip it.
+        withContext(NonCancellable + Dispatchers.Main) {
+            if (attached.compareAndSet(false, true)) attachMessageDelegate(installed)
+            ext.set(installed)
+            failed = false
+            ready.value = !hasWork(buildSnapshot())
+            startSubscription()
         }
-        failed = false
-        ready.value = !hasWork(buildSnapshot())
-        startSubscription()
         return installed
     }
 
@@ -145,7 +147,9 @@ abstract class ExtensionSyncBridge<Snapshot : Any>(
     fun push(force: Boolean) {
         val activePort = port.get() ?: return
         val snapshot = buildSnapshot()
-        if (!hasWork(snapshot)) {
+        // Only the first of a connection: one emptied later has to be sent and acknowledged, or the
+        // extension keeps going by the old one.
+        if (!hasWork(snapshot) && lastSnapshot == null) {
             lastSnapshot = snapshot
             failed = false
             ready.value = true

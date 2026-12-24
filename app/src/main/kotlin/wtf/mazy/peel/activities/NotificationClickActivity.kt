@@ -9,6 +9,7 @@ import wtf.mazy.peel.gecko.GeckoRuntimeProvider
 import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.push.NotificationClickCoordinator
 import wtf.mazy.peel.push.NotificationClickLaunch
+import wtf.mazy.peel.push.PushBridge
 import wtf.mazy.peel.push.WebNotificationBridge
 import wtf.mazy.peel.ui.common.DataRoutingScreen
 import wtf.mazy.peel.ui.common.PeelActivity
@@ -28,6 +29,10 @@ class NotificationClickActivity : PeelActivity(), DataRoutingScreen {
         )
         lifecycleScope.launch {
             DataManager.awaitReady()
+            // Without a sandbox there is no proxy to wait for.
+            val contextId = sandbox?.contextId
+            val click = contextId == null ||
+                    PushBridge.prepareWorkerIn(this@NotificationClickActivity, contextId)
             val webApp = webAppUuid?.let {
                 DataManager.ensureWebAppLoaded(it)
                 DataManager.webApp(it)
@@ -35,17 +40,20 @@ class NotificationClickActivity : PeelActivity(), DataRoutingScreen {
                 // Moved to another sandbox since, it no longer has the session that notified.
                 sandbox == null || DataManager.effectiveSandbox(app).holds(sandbox.contextId)
             }
-            val pending = NotificationClickCoordinator.record(webApp?.uuid, sandbox)
+            // Only for a click that is made: another site's service worker could take it for its own.
+            val pending = if (click) NotificationClickCoordinator.record(webApp?.uuid, sandbox) else null
             tag?.let {
                 WebNotificationBridge.onNotificationOpened(
                     this@NotificationClickActivity,
                     it,
+                    click,
                     fallback
                 )
             }
             when {
                 webApp != null -> BrowserLauncher.launch(webApp, this@NotificationClickActivity)
-                origin != null && !NotificationClickCoordinator.serviceWorkerWillNavigate(pending) ->
+                origin != null &&
+                        (pending == null || !NotificationClickCoordinator.serviceWorkerWillNavigate(pending)) ->
                     startActivity(
                         NotificationClickLaunch.listIntent(this@NotificationClickActivity, origin, sandbox)
                     )

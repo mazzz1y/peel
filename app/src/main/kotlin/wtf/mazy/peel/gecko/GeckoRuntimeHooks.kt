@@ -7,6 +7,9 @@ import org.mozilla.geckoview.GeckoRuntime
 interface GeckoRuntimeHooks {
     fun onRuntimeCreated(runtime: GeckoRuntime, context: Context)
 
+    /** False when requests from [contextId] would go around its proxy. */
+    suspend fun prepareEngine(context: Context, contextId: String?): Boolean
+
     fun onSandboxCleared(context: Context, contextId: String)
 
     fun onAllSandboxesCleared(context: Context)

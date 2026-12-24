@@ -19,7 +19,6 @@ object ProxyRouterBridge : ExtensionSyncBridge<Map<String, Map<String, Any?>>>(
     ackType = "routes-ack",
 ) {
 
-    private const val CONTAINER_PREFIX = "firefox-container-"
     private val DIRECT = mapOf<String, Any?>("type" to "direct")
 
     override suspend fun installExtension(context: Context): WebExtension? =
@@ -31,18 +30,17 @@ object ProxyRouterBridge : ExtensionSyncBridge<Map<String, Map<String, Any?>>>(
     suspend fun awaitRoutesReady(contextId: String?): Boolean {
         // A route changed just now may still be on its way: an earlier table's ack is not this one's.
         withContext(Dispatchers.Main) { push(force = false) }
-        return contextId == null || !hasProxiedRoute(contextId) || (awaitReady() && !failed)
-    }
-
-    private fun hasProxiedRoute(contextId: String): Boolean {
-        val cfg = buildSnapshot()[CONTAINER_PREFIX + contextId] ?: return false
-        return cfg !== DIRECT
+        if (contextId == null) return true
+        // The router blocks a sandbox it has no route for yet, one that connects directly included.
+        val inPlace = awaitReady() && !failed
+        val route = buildSnapshot()[contextId] ?: return false
+        return inPlace || route === DIRECT
     }
 
     override fun payload(seq: Long, snapshot: Map<String, Map<String, Any?>>): JSONObject {
         val routesJson = JSONObject()
-        for ((storeId, cfg) in snapshot) {
-            routesJson.put(storeId, configToJson(cfg))
+        for ((contextId, cfg) in snapshot) {
+            routesJson.put(contextId, configToJson(cfg))
         }
         return JSONObject()
             .put("cmd", "set-routes")
@@ -54,9 +52,8 @@ object ProxyRouterBridge : ExtensionSyncBridge<Map<String, Map<String, Any?>>>(
         val state = DataManager.state.value
         val proxies = state.proxies.associateBy { it.uuid }
         return ContainerRoutes.of(state, DataManager.transientWebAppList)
-            .entries
-            .associate { (contextId, route) ->
-                CONTAINER_PREFIX + contextId to when (route) {
+            .mapValues { (_, route) ->
+                when (route) {
                     ProxyRoute.Direct -> DIRECT
                     is ProxyRoute.Via -> proxyToMap(proxies.getValue(route.proxyUuid))
                 }

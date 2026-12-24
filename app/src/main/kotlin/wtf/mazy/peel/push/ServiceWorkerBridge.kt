@@ -24,7 +24,10 @@ object ServiceWorkerBridge {
         App.appScope.launch(Dispatchers.Main.immediate) {
             DataManager.awaitReady()
             val claim = NotificationClickCoordinator.claim()
-            val clicked = claim?.webAppUuid?.let { DataManager.webApp(it) }
+            val clicked = claim?.webAppUuid?.let { DataManager.webApp(it) }?.takeIf { app ->
+                val sandbox = claim.sandbox
+                sandbox == null || DataManager.effectiveSandbox(app).holds(sandbox.contextId)
+            }
             if (clicked != null) {
                 BrowserLauncher.launch(clicked, context, url)
                 return@launch

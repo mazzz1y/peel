@@ -60,10 +60,16 @@ object WebNotificationBridge {
         }
     }
 
-    fun onNotificationOpened(context: Context, tag: String, fallback: WebNotification?) {
+    /** [click] false only closes it, for a site whose service worker must not start now. */
+    fun onNotificationOpened(
+        context: Context,
+        tag: String,
+        click: Boolean,
+        fallback: WebNotification?,
+    ) {
         val notification = activeNotifications.remove(tag) ?: fallback
         notification?.let {
-            it.click()
+            if (click) it.click()
             it.dismiss()
         }
         NotificationManagerCompat.from(context).cancel(tag, NOTIFICATION_ID)

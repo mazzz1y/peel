@@ -345,7 +345,7 @@ object GeckoRuntimeProvider {
         builder.locales(resolvedLocales)
         context.webContentDensityOverride(defaults.webContentZoom)
             ?.let { builder.displayDensityOverride(it) }
-        writeGeckoConfig(context, defaults)?.let { builder.configFilePath(it) }
+        builder.configFilePath(writeGeckoConfig(context, defaults))
         val rt = GeckoRuntime.create(context, builder.build())
         rt.settings.setFingerprintingProtection(defaults.fingerprintingProtection)
         applySensorAllowList(defaults)
@@ -370,8 +370,10 @@ object GeckoRuntimeProvider {
     private fun writeGeckoConfig(
         context: Context,
         defaults: EffectiveSettings,
-    ): String? {
+    ): String {
         val prefs = buildList {
+            // A lookup made ahead of a tap never asks for the proxy, so it would go around a sandbox's.
+            add(pref("network.dns.disablePrefetch", true))
             if (defaults.blockWebRtcIpLeak) {
                 add(pref("media.peerconnection.ice.default_address_only", true))
                 add(pref("media.peerconnection.ice.no_host", true))
@@ -396,10 +398,6 @@ object GeckoRuntimeProvider {
             }
         }
         val file = File(context.filesDir, GECKO_CONFIG_FILE)
-        if (prefs.isEmpty()) {
-            if (file.exists()) file.delete()
-            return null
-        }
         file.writeText("prefs:\n" + prefs.joinToString("\n") + "\n")
         return file.absolutePath
     }

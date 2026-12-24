@@ -2,6 +2,7 @@ package wtf.mazy.peel.push
 
 import android.content.Context
 import android.util.Base64
+import android.util.Log
 import androidx.core.net.toUri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -297,10 +298,11 @@ object PushBridge {
             }
             if (endpoint.pubKeySet == null) return@launch
             if (existing.endpoint == endpoint.url) return@launch
+            // Stored only once the site can be told: the next reconcile then brings it up again.
+            if (!prepareWorker(context, existing.scope)) return@launch
+            if (DataManager.pushSubscription(instance) == null) return@launch
             if (!DataManager.updatePushEndpoint(instance, endpoint.url)) return@launch
-            GeckoRuntimeProvider.getRuntime(context)
-                .webPushController
-                .onSubscriptionChanged(existing.scope)
+            notifySubscriptionChanged(context, existing.scope)
         }
     }
 
@@ -313,8 +315,10 @@ object PushBridge {
                 DataManager.awaitReady()
                 if (!AppPrefs.isPushEnabled(context)) return@launch
                 val entity = DataManager.pushSubscription(instance) ?: return@launch
+                if (!prepareWorker(context, entity.scope)) return@launch
+                // Notifications can have been turned off during the wait.
+                if (DataManager.pushSubscription(instance) == null || !AppPrefs.isPushEnabled(context)) return@launch
                 scope = entity.scope
-                GeckoRuntimeProvider.startWindowIfNone(context)
                 GeckoRuntimeProvider.getRuntime(context)
                     .webPushController
                     .onPushEvent(entity.scope, content)
@@ -324,17 +328,33 @@ object PushBridge {
         }
     }
 
+    private fun notifySubscriptionChanged(context: Context, scope: String) {
+        GeckoRuntimeProvider.getRuntime(context).webPushController.onSubscriptionChanged(scope)
+    }
+
+    private suspend fun prepareWorker(context: Context, scope: String): Boolean =
+        prepareWorkerIn(context, scopeContextId(scope))
+
+    /**
+     * To be called before anything that starts a site's service worker in [contextId]: its requests
+     * need the sandbox's route. False when they would go around the proxy.
+     */
+    suspend fun prepareWorkerIn(context: Context, contextId: String?): Boolean =
+        (withTimeoutOrNull(WORKER_READY_MS.milliseconds) {
+            GeckoRuntimeProvider.hooks.prepareEngine(context, contextId)
+        } == true).also { ready ->
+            if (!ready) Log.w(TAG, "proxy not ready, service worker not started")
+        }
+
     fun onUnregistered(context: Context, instance: String) {
         pendingRegistrations[instance]?.endpoint?.complete(null)
         App.appScope.launch(Dispatchers.Main.immediate) {
             DataManager.awaitReady()
             val entity = DataManager.pushSubscription(instance)
             if (!DataManager.removePushSubscription(instance)) return@launch
-            entity?.let {
-                GeckoRuntimeProvider.getRuntime(context)
-                    .webPushController
-                    .onSubscriptionChanged(it.scope)
-            }
+            // Without its proxy the site is not told, and finds out the next time it is open.
+            entity?.takeIf { prepareWorker(context, it.scope) }
+                ?.let { notifySubscriptionChanged(context, it.scope) }
         }
     }
 
@@ -418,4 +438,7 @@ object PushBridge {
     private const val GECKO_CONTEXT_PREFIX = "gvctx"
     private const val GECKO_CONTEXT_EMPTY = "gvctxempty"
     private const val REGISTER_TIMEOUT_MS = 10_000L
+
+    private const val TAG = "PushBridge"
+    private const val WORKER_READY_MS = 15_000L
 }

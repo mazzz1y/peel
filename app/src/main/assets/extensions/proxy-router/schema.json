@@ -1,0 +1,25 @@
+[
+  {
+    "namespace": "peelProxy",
+    "description": "proxy.onRequest that names the sandbox of every request.",
+    "events": [
+      {
+        "name": "onRequest",
+        "type": "function",
+        "description": "Fired before each request; the listener returns the proxy to use.",
+        "parameters": [
+          {
+            "name": "details",
+            "type": "object",
+            "additionalProperties": {
+              "type": "any"
+            }
+          }
+        ],
+        "returns": {
+          "type": "any"
+        }
+      }
+    ]
+  }
+]
