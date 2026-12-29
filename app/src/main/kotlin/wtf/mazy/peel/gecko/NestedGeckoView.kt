@@ -34,6 +34,36 @@ class NestedGeckoView(
         isNestedScrollingEnabled = true
     }
 
+    // Gecko can leave the part a closing keyboard uncovers undrawn until the page next moves
+    // (bugzilla.mozilla.org/show_bug.cgi?id=2107364). A toolbar height that comes and goes makes it
+    // draw, but only once the page has taken the new size. Nothing reports that, so a second one
+    // covers a slow page. Scrolling by nothing draws too, but stops a scroll the page has started.
+    private val startRedraw = Runnable {
+        setDynamicToolbarMaxHeight(1)
+        postDelayed(endRedraw, TOOLBAR_MS)
+    }
+
+    private val endRedraw = Runnable { setDynamicToolbarMaxHeight(0) }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        cancelRedraws()
+        if (w != oldw || oldh == 0 || h <= oldh) return
+        postDelayed(startRedraw, REDRAW_MS)
+        postDelayed(startRedraw, LATE_REDRAW_MS)
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelRedraws()
+        super.onDetachedFromWindow()
+    }
+
+    private fun cancelRedraws() {
+        removeCallbacks(startRedraw)
+        removeCallbacks(endRedraw)
+        setDynamicToolbarMaxHeight(0)
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         val event = MotionEvent.obtain(ev)
@@ -141,4 +171,10 @@ class NestedGeckoView(
     override fun dispatchNestedPreFling(
         velocityX: Float, velocityY: Float,
     ): Boolean = childHelper.dispatchNestedPreFling(velocityX, velocityY)
+
+    private companion object {
+        const val REDRAW_MS = 300L
+        const val LATE_REDRAW_MS = 1_000L
+        const val TOOLBAR_MS = 50L
+    }
 }
