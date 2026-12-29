@@ -97,6 +97,9 @@
     <string name="color_scheme_auto">Automatisch</string>
     <string name="color_scheme_light">Hell</string>
     <string name="color_scheme_dark">Dunkel</string>
+    <string name="color_hue">Farbton</string>
+    <string name="color_saturation">Sättigung</string>
+    <string name="color_brightness">Helligkeit</string>
     <string name="setting_web_content_scale">Skalierung</string>
     <string name="setting_bottom_search">Suchschaltfläche unten</string>
     <string name="webapp_already_deleted">Diese Web-App wurde gelöscht. Sie können diese Verknüpfung löschen</string>

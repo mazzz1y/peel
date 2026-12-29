@@ -125,6 +125,9 @@
     <string name="color_scheme_auto">Automático</string>
     <string name="color_scheme_light">Claro</string>
     <string name="color_scheme_dark">Escuro</string>
+    <string name="color_hue">Matiz</string>
+    <string name="color_saturation">Saturação</string>
+    <string name="color_brightness">Brilho</string>
     <string name="setting_web_content_scale">Escala</string>
     <string name="setting_bottom_search">Botão de pesquisa embaixo</string>
     <string name="webapp_already_deleted">Este Web App foi excluído. Você pode excluir este atalho</string>

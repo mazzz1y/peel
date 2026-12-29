@@ -118,6 +118,9 @@
     <string name="color_scheme_auto">स्वचालित</string>
     <string name="color_scheme_light">हल्का</string>
     <string name="color_scheme_dark">गहरा</string>
+    <string name="color_hue">रंगत</string>
+    <string name="color_saturation">संतृप्ति</string>
+    <string name="color_brightness">चमक</string>
     <string name="setting_web_content_scale">स्केल</string>
     <string name="setting_bottom_search">नीचे खोज बटन</string>
     <string name="webapp_already_deleted">यह वेब ऐप हटा दिया गया है। आप यह शॉर्टकट हटा सकते हैं।</string>

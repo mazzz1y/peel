@@ -304,4 +304,20 @@
         <item name="tint">@color/floating_action_tint</item>
     </style>
 
+    <!-- The gradient behind it is the track. The margin takes back the room a slider keeps at its
+         ends, so that the track lines up with its label. -->
+    <style name="Widget.App.ColorSlider" parent="Widget.Material3.Slider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">-22dp</item>
+        <item name="android:layout_marginEnd">-22dp</item>
+        <item name="android:layoutDirection">ltr</item>
+        <item name="android:stepSize">1</item>
+        <item name="android:valueFrom">0</item>
+        <item name="haloRadius">0dp</item>
+        <item name="labelBehavior">gone</item>
+        <item name="tickVisible">false</item>
+        <item name="trackColor">@android:color/transparent</item>
+        <item name="trackStopIndicatorSize">0dp</item>
+    </style>
 </resources>

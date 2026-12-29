@@ -3,6 +3,7 @@ package wtf.mazy.peel.browser
 import android.Manifest
 import android.content.ClipData
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.provider.MediaStore
 import android.text.SpannableString
@@ -19,6 +20,7 @@ import wtf.mazy.peel.model.DataManager
 import wtf.mazy.peel.model.ProxyRoute
 import wtf.mazy.peel.ui.dialog.DateTimePickerRequest
 import wtf.mazy.peel.ui.dialog.DateTimePickerType
+import wtf.mazy.peel.util.HtmlColor
 import wtf.mazy.peel.util.deleteEntriesOlderThan
 import wtf.mazy.peel.util.receivesCredentials
 import wtf.mazy.peel.util.shareText
@@ -388,6 +390,29 @@ class PeelPromptDelegate(private val host: SessionHost) : GeckoSession.PromptDel
                     result.settle(closed) { closed.dismiss() }
                 }
             }
+        }
+        return result
+    }
+
+    override fun onColorPrompt(
+        session: GeckoSession,
+        prompt: GeckoSession.PromptDelegate.ColorPrompt,
+    ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+        val result = Reply()
+        val initial = HtmlColor.parse(prompt.defaultValue) ?: Color.BLACK
+        host.runOnUi {
+            val dialog = host.showColorPicker(
+                title = prompt.title,
+                initial = initial,
+                suggested = prompt.predefinedValues.orEmpty().mapNotNull(HtmlColor::parse).distinct(),
+                onResult = { color ->
+                    // An unchanged colour goes back as it came: a wide-gamut one would lose precision.
+                    val value = prompt.defaultValue?.takeIf { color == initial } ?: HtmlColor.format(color)
+                    result.settle(prompt) { prompt.confirm(value) }
+                },
+                onCancel = { result.settle(prompt) { prompt.dismiss() } },
+            )
+            prompt.guardEngineDismiss(dialog, result)
         }
         return result
     }

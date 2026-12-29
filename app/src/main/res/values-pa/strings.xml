@@ -118,6 +118,9 @@
     <string name="color_scheme_auto">ਆਟੋ</string>
     <string name="color_scheme_light">ਹਲਕਾ</string>
     <string name="color_scheme_dark">ਗੂੜ੍ਹਾ</string>
+    <string name="color_hue">ਰੰਗਤ</string>
+    <string name="color_saturation">ਸੰਤ੍ਰਿਪਤਾ</string>
+    <string name="color_brightness">ਚਮਕ</string>
     <string name="setting_web_content_scale">ਸਕੇਲ</string>
     <string name="setting_bottom_search">ਹੇਠਾਂ ਖੋਜ ਬਟਨ</string>
     <string name="webapp_already_deleted">ਇਹ ਵੈੱਬ ਐਪ ਮਿਟਾ ਦਿੱਤੀ ਗਈ ਹੈ। ਤੁਸੀਂ ਇਹ ਸ਼ਾਰਟਕੱਟ ਮਿਟਾ ਸਕਦੇ ਹੋ।</string>

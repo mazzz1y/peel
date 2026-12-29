@@ -111,6 +111,9 @@
     <string name="color_scheme_auto">Tự động</string>
     <string name="color_scheme_light">Sáng</string>
     <string name="color_scheme_dark">Tối</string>
+    <string name="color_hue">Sắc độ</string>
+    <string name="color_saturation">Độ bão hòa</string>
+    <string name="color_brightness">Độ sáng</string>
     <string name="setting_web_content_scale">Tỷ lệ</string>
     <string name="setting_bottom_search">Nút tìm kiếm ở dưới</string>
     <string name="webapp_already_deleted">Ứng dụng web này đã bị xóa. Bạn có thể xóa lối tắt này</string>

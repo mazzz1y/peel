@@ -104,6 +104,9 @@
     <string name="color_scheme_auto">Automatico</string>
     <string name="color_scheme_light">Chiaro</string>
     <string name="color_scheme_dark">Scuro</string>
+    <string name="color_hue">Tonalità</string>
+    <string name="color_saturation">Saturazione</string>
+    <string name="color_brightness">Luminosità</string>
     <string name="setting_web_content_scale">Scala</string>
     <string name="setting_bottom_search">Pulsante di ricerca in basso</string>
     <string name="webapp_already_deleted">Questa Web App non è più disponibile. È possibile eliminare questo collegamento</string>

@@ -166,6 +166,9 @@
     <string name="color_scheme_auto">Auto</string>
     <string name="color_scheme_light">Light</string>
     <string name="color_scheme_dark">Dark</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_brightness">Brightness</string>
     <string name="setting_web_content_scale">Scale</string>
     <string name="web_content_scale_50" translatable="false">50%</string>
     <string name="web_content_scale_75" translatable="false">75%</string>

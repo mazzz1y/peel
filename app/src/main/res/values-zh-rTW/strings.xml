@@ -111,6 +111,9 @@
     <string name="color_scheme_auto">自動</string>
     <string name="color_scheme_light">淺色</string>
     <string name="color_scheme_dark">深色</string>
+    <string name="color_hue">色相</string>
+    <string name="color_saturation">飽和度</string>
+    <string name="color_brightness">亮度</string>
     <string name="setting_web_content_scale">縮放</string>
     <string name="setting_bottom_search">搜尋按鈕置於底部</string>
     <string name="webapp_already_deleted">此網頁應用程式已刪除。您可以刪除此捷徑</string>

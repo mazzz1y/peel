@@ -132,6 +132,9 @@
     <string name="color_scheme_auto">Авто</string>
     <string name="color_scheme_light">Светлая</string>
     <string name="color_scheme_dark">Тёмная</string>
+    <string name="color_hue">Оттенок</string>
+    <string name="color_saturation">Насыщенность</string>
+    <string name="color_brightness">Яркость</string>
     <string name="setting_web_content_scale">Масштаб</string>
     <string name="setting_bottom_search">Кнопка поиска внизу</string>
     <string name="webapp_already_deleted">Это веб-приложение удалено. Вы можете удалить этот ярлык</string>

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
 import android.widget.ProgressBar
+import androidx.annotation.ColorInt
 import androidx.appcompat.app.AlertDialog
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -116,6 +117,14 @@ interface SessionHost {
         onResult: (String) -> Unit,
         onCancel: () -> Unit,
     ): DateTimePickerSession
+
+    fun showColorPicker(
+        title: CharSequence?,
+        @ColorInt initial: Int,
+        suggested: List<Int>,
+        onResult: (Int) -> Unit,
+        onCancel: () -> Unit,
+    ): AlertDialog
 
     fun runOnUi(action: () -> Unit)
     fun launchFilePicker(intent: Intent?): Boolean

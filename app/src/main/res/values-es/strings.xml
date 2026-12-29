@@ -103,6 +103,9 @@
     <string name="color_scheme_auto">Automático</string>
     <string name="color_scheme_light">Claro</string>
     <string name="color_scheme_dark">Oscuro</string>
+    <string name="color_hue">Tono</string>
+    <string name="color_saturation">Saturación</string>
+    <string name="color_brightness">Brillo</string>
     <string name="setting_web_content_scale">Escala</string>
     <string name="setting_bottom_search">Botón de búsqueda abajo</string>
     <string name="webapp_already_deleted">Esta aplicación web ya no está disponible. Puede eliminar este acceso directo</string>

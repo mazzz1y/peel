@@ -111,6 +111,9 @@
     <string name="color_scheme_auto">自動</string>
     <string name="color_scheme_light">ライト</string>
     <string name="color_scheme_dark">ダーク</string>
+    <string name="color_hue">色相</string>
+    <string name="color_saturation">彩度</string>
+    <string name="color_brightness">明るさ</string>
     <string name="setting_web_content_scale">拡大率</string>
     <string name="setting_bottom_search">検索ボタンを下に</string>
     <string name="webapp_already_deleted">このウェブアプリは削除されました。このショートカットを削除できます</string>
