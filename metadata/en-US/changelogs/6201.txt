@@ -1,0 +1,2 @@
+- Add a color picker for web pages
+- Workaround for the bottom of a page staying blank after the keyboard closes
